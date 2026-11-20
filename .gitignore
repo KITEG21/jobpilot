@@ -1,0 +1,14 @@
+backend/.env
+backend/*.db
+backend/.venv/
+__pycache__/
+.pytest_cache/
+frontend/node_modules/
+frontend/dist/
+browser-profile/
+backend/data/
+# Personal data: the live workspace, its backups and exported packages (see README, "Datos")
+/workspace/
+/workspace.bak-*/
+/jobpilot-datos-*.zip
+backend/*.db.bak-*

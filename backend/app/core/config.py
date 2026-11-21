@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     # A separate profile: you sign in to job sites once and JobPilot reuses the session
     browser_profile_dir: Path = REPO_ROOT / "browser-profile"
     data_dir: Path = Path(__file__).resolve().parents[2] / "data"
+    # DevTools port of JobPilot's Chrome, on localhost: Claude Code attaches to the same window through Playwright MCP
+    # to finish what the deterministic code could not (the "browser agent"). 0 = a free port chosen by Chrome
+    # (Windows reserves port ranges that fail to bind)
+    browser_cdp_port: int = 0
+    browser_agent_mcp: str = "@playwright/mcp@0.0.87"
 
     # --- CLI agents (run inside the workspace) ---
     claude_cli: str = "claude"

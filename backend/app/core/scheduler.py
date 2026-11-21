@@ -39,6 +39,37 @@ def reschedule_profiles() -> None:
             )
 
 
+def _run_autopilot() -> None:
+    from app.features.browser_agent import autopilot
+    from app.features.runs import manager
+    from app.features.runs.models import Run
+
+    with SessionLocal() as db:
+        if db.query(Run).filter(Run.kind == "autopilot", Run.status == "running").count():
+            return
+    log.info("scheduled autopilot run")
+    manager.start_task("autopilot", "Piloto automático de candidaturas (programado)", autopilot.run)
+
+
+def reschedule_autopilot() -> None:
+    if _scheduler is None:
+        return
+    from app.features.browser_agent import config
+
+    if _scheduler.get_job("autopilot"):
+        _scheduler.remove_job("autopilot")
+    with SessionLocal() as db:
+        cfg = config.load(db)
+    if cfg.autopilot and cfg.schedule_hours > 0:
+        _scheduler.add_job(_run_autopilot, "interval", hours=cfg.schedule_hours, id="autopilot",
+                           coalesce=True, max_instances=1, replace_existing=True)
+
+
+def next_autopilot() -> str | None:
+    job = _scheduler.get_job("autopilot") if _scheduler else None
+    return job.next_run_time.isoformat() if job and job.next_run_time else None
+
+
 def start() -> None:
     global _scheduler
     if not settings.scheduler_enabled or _scheduler is not None:
@@ -46,6 +77,7 @@ def start() -> None:
     _scheduler = BackgroundScheduler(daemon=True)
     _scheduler.start()
     reschedule_profiles()
+    reschedule_autopilot()
 
 
 def shutdown() -> None:

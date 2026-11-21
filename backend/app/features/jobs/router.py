@@ -1,0 +1,51 @@
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.features.search_profiles.service import profile_job_keys
+from app.workspace import seen_jobs, tools, tracker
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+
+@router.get("")
+def list_jobs(
+    status: list[str] = Query(default=["new", "ranked"]),
+    portal: str | None = None,
+    q: str | None = None,
+    min_score: int | None = None,
+    profile_id: int | None = None,
+    limit: int = 200,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+):
+    keys = profile_job_keys(db, profile_id) if profile_id else None
+    jobs = seen_jobs.query(status=status or None, portal=portal, text=q, min_score=min_score, keys=keys)
+    return {"total": len(jobs), "items": jobs[offset : offset + limit]}
+
+
+@router.get("/stats")
+def stats():
+    return seen_jobs.stats()
+
+
+@router.get("/{key}")
+def get_job(key: str):
+    job = seen_jobs.get(key)
+    # Is it already in the tracker? (company+role, as rank_state.tracker_pairs compares)
+    pair = (tools.norm(job.get("company")), tools.norm(job.get("title")))
+    job["tracker"] = next(
+        (r for r in tracker.read_rows() if (tools.norm(r.get("company")), tools.norm(r.get("role"))) == pair), None
+    )
+    return job
+
+
+class StatusIn(BaseModel):
+    status: str
+    reason: str | None = None
+
+
+@router.put("/{key}/status")
+def set_status(key: str, body: StatusIn):
+    return seen_jobs.set_status(key, body.status, body.reason)

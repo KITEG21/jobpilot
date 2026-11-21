@@ -1,0 +1,29 @@
+[project]
+name = "jobpilot"
+version = "0.1.0"
+description = "Web cockpit for an ai-job-search workspace: multi-AI, saved searches, profile audit, assisted applying"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.115",
+    "sqlalchemy>=2.0",
+    "pydantic-settings>=2.4",
+    "anthropic>=1.0",
+    "openai>=3.65.0",
+    "apscheduler>=3.10,<4",
+    "filelock>=3.16",
+    "pyyaml>=6.0",
+    "httpx>=0.28",
+    "selectolax>=1.0.2",
+    "defusedxml>=0.7.1",
+    "pypdf>=7.3.1",
+    "playwright>=1.65.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 # task -> (label, can it be served by an agent workflow only?)
 TASKS = {
     "rank_triage": "Triaje de ofertas (rank)",
-    "profile_audit": "Auditoría del perfil",
+    "profile_audit": "Auditoría y optimización del perfil (CV, LinkedIn, GitHub, vacantes)",
     "form_answers": "Respuestas de formularios",
     "agent_workflows": "Workflows del framework (/scrape, /apply, /interview…)",
 }

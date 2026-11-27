@@ -96,7 +96,9 @@ class BrowserWorker:
                 channel=settings.browser_channel or None,
                 headless=settings.browser_headless,
                 no_viewport=True,
-                args=["--start-maximized"],
+                # The DevTools port lets Claude Code (Playwright MCP) attach to this same window and tab;
+                # Chrome only binds it on localhost, and only with a non-default profile such as this one
+                args=["--start-maximized", f"--remote-debugging-port={settings.browser_cdp_port}"],
                 # Keep Chrome sync on, so the Google account signed in to this profile keeps its saved passwords
                 ignore_default_args=["--disable-sync"],
             )
@@ -124,6 +126,15 @@ class BrowserWorker:
                 page.goto(url, wait_until="domcontentloaded", timeout=60000)
         return page
 
+    def cdp_url(self, session_id: int) -> tuple[str, str]:
+        """(DevTools endpoint, URL of the session's tab): where the browser agent takes over."""
+        return self.cdp_url_for(session_id)
+
+    def cdp_url_for(self, key: int, url: str | None = None) -> tuple[str, str]:
+        page = self.page_for(key, url)
+        page.bring_to_front()
+        return cdp_endpoint(), page.url
+
     def close_context(self) -> None:
         if self._context is not None:
             try:
@@ -139,6 +150,18 @@ class BrowserWorker:
 
 
 worker = BrowserWorker()
+
+
+def cdp_endpoint(profile: Path | None = None) -> str:
+    """The DevTools endpoint of the running Chrome: Chrome writes the port it bound to DevToolsActivePort."""
+    path = (profile or settings.browser_profile_dir) / "DevToolsActivePort"
+    for _ in range(20):
+        if path.is_file() and (port := path.read_text(encoding="utf-8").partition("\n")[0].strip()).isdigit():
+            return f"http://127.0.0.1:{port}"
+        time.sleep(0.25)
+    if settings.browser_cdp_port:
+        return f"http://127.0.0.1:{settings.browser_cdp_port}"
+    raise AppError("El Chrome de JobPilot no expone su puerto de DevTools: ciérralo y vuelve a intentarlo", 503)
 
 
 def run(fn: Callable[[BrowserWorker], Any], timeout: float = 180) -> Any:

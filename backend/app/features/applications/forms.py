@@ -133,7 +133,7 @@ class Field:
     # Decided by JobPilot
     value: str = ""
     # contact | document | ai | edited (by the candidate in the UI) | manual (left to the candidate) |
-    # sensitive | consent | unknown
+    # sensitive | consent | policy (allowed by the candidate's automation settings) | unknown
     source: str = ""
     note: str = ""
     filled: bool = False

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -30,5 +30,10 @@ class ApplySession(Base):
     run_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Ready-to-paste answers for applying by hand in the candidate's own browser
     kit: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # playwright | agent (Claude Code attached to JobPilot's Chrome) | chrome (Claude in Chrome, the candidate's browser)
+    mode: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    agent_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    agent_log: Mapped[list | None] = mapped_column(JSON, nullable=True)  # what the agent reported, per pass
+    autopilot: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

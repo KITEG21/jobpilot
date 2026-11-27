@@ -1,9 +1,13 @@
 """Assisted applying: open the form in the visible browser, fill what can be grounded, stop for review.
 
-The candidate always has the last word: JobPilot never answers demographic questions, never ticks
-consent boxes, never solves CAPTCHAs, and clicks submit only when asked to from the UI.
+The engine per site comes from the automation settings (browser_agent.config): JobPilot's Playwright code first,
+and Claude Code in the browser only for what the code cannot do (browser_agent.agent), so agent tokens go to the
+hard steps only. By default nothing is submitted without the candidate; with `auto_submit` on (the candidate's
+standing choice in the UI), JobPilot and the agent submit forms whose required fields are all grounded.
+JobPilot never solves CAPTCHAs and never answers demographic questions beyond an explicit "prefer not to say".
 """
 
+import re
 import time
 import webbrowser
 from datetime import date, datetime
@@ -18,6 +22,8 @@ from app.core.errors import AppError, NotFound
 from app.features.applications import browser, forms, navigate
 from app.features.applications.answers import answer_fields
 from app.features.applications.models import ApplySession
+from app.features.browser_agent import agent, briefs
+from app.features.browser_agent import config as automation
 from app.features.profile_audit.importers import read_document
 from app.features.ranking.service import fetch_posting
 from app.features.runs import manager
@@ -114,10 +120,10 @@ def _screenshot(session_id: int):
     return shoot
 
 
-def _reach_form(db: Session, s: ApplySession, lr: LiveRun) -> None:
+def _reach_form(db: Session, s: ApplySession, lr: LiveRun, human_wait: int = HUMAN_WAIT_SECONDS) -> str | None:
     """Walk from the posting to its form: reject cookie banners, click «Apply», follow new tabs, and wait
-    for the candidate on verification pages and sign-ins. Returns when a form is in view or nothing
-    more can be done automatically."""
+    for the candidate on verification pages and sign-ins (up to `human_wait` seconds). Returns the blocker it
+    gave up waiting on, or None when a form is in view or nothing more can be done automatically."""
     clicks = cookie_clicks = 0
     visited: set[str] = set()
     waiting: str | None = None
@@ -140,14 +146,15 @@ def _reach_form(db: Session, s: ApplySession, lr: LiveRun) -> None:
             continue
         if state.blocker:
             if waiting != state.blocker:
-                waiting, deadline = state.blocker, time.time() + HUMAN_WAIT_SECONDS
+                waiting, deadline = state.blocker, time.time() + human_wait
                 s.message, s.captcha = navigate.BLOCKER_MESSAGE[state.blocker], state.blocker == "challenge"
                 db.commit()
                 lr.emit("info", s.message)
                 browser.run(lambda w: w.page_for(s.id).bring_to_front())
             if time.time() > deadline:
-                lr.emit("info", "Sigo esperando en la ventana. Cuando termines, pulsa «Releer formulario».")
-                return
+                if human_wait:
+                    lr.emit("info", "Sigo esperando en la ventana. Cuando termines, pulsa «Releer formulario».")
+                return state.blocker
             time.sleep(3)
             continue
         if waiting:
@@ -155,7 +162,7 @@ def _reach_form(db: Session, s: ApplySession, lr: LiveRun) -> None:
             waiting, s.message, s.captcha = None, None, False
             db.commit()
         if state.has_form or clicks >= MAX_APPLY_CLICKS:
-            return
+            return None
 
         def to_ats(w: browser.BrowserWorker):
             page = w.page_for(s.id, s.form_url)
@@ -185,16 +192,19 @@ def _reach_form(db: Session, s: ApplySession, lr: LiveRun) -> None:
 
         clicked = browser.run(apply, timeout=90)
         if clicked is None:
-            return
+            return None
         clicks += 1
         lr.emit("text", f"Pulsé «{clicked[0]}» para abrir la solicitud → {clicked[1]}")
+    return None
 
 
-def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[str, str], dict] | None = None) -> None:
-    """Reach the form, read it, plan values, ask the AI for the rest, fill, screenshot."""
-    _reach_form(db, s, lr)
-    if lr.cancel.is_set():  # e.g. the candidate moved on to their own browser
-        return
+def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[str, str], dict] | None = None,
+                   cfg: automation.AutomationSettings | None = None, human_wait: int = HUMAN_WAIT_SECONDS) -> str | None:
+    """Reach the form, read it, plan values, ask the AI for the rest, fill, screenshot. Returns the blocker the
+    form was stuck behind, if any."""
+    blocker = _reach_form(db, s, lr, human_wait)
+    if lr.cancel.is_set() or blocker:  # e.g. the candidate moved on to their own browser
+        return blocker
 
     def scan(w: browser.BrowserWorker):
         page = w.page_for(s.id, s.form_url)
@@ -219,6 +229,8 @@ def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[s
 
     cand = forms.candidate()
     forms.plan_fields(fields, cand, _abs(s.cv_file), _abs(s.cover_file))
+    if cfg:
+        apply_policy(fields, cfg)
     if keep:
         # A re-scan keeps what the candidate (or an earlier pass) already decided for the same question
         for f in fields:
@@ -268,8 +280,158 @@ def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[s
     s.status = "review"
     db.commit()
     todo = [f for f in fields if f.source in ("sensitive", "consent", "manual") and f.required]
-    lr.emit("result", f"Rellenados {sum(f.filled for f in fields)} de {len(fields)} campos. "
-                      f"{len(todo)} obligatorios te esperan en la ventana del navegador. No se ha enviado nada.")
+    lr.emit("text" if cfg else "result", f"Rellenados {sum(f.filled for f in fields)} de {len(fields)} campos. "
+            f"{len(todo)} obligatorios te esperan en la ventana del navegador. No se ha enviado nada.")
+    return None
+
+
+DECLINE = re.compile(r"prefer not|decline|don.t wish|do not wish|not to (say|disclose|answer)|prefiero no|no deseo|"
+                     r"prefiro n[aã]o|n[aã]o desejo", re.I)
+
+
+def apply_policy(fields: list[forms.Field], cfg: automation.AutomationSettings) -> None:
+    """What the candidate's standing settings allow beyond the default rules: tick required consent boxes, and
+    answer required demographic selects with their explicit "prefer not to say" option."""
+    for f in fields:
+        if not f.required:
+            continue
+        if f.source == "consent" and cfg.accept_required_consent and f.kind == "checkbox":
+            f.value, f.source, f.note = "true", "policy", "Aceptado por tu ajuste de automatización"
+        elif f.source == "sensitive" and f.kind in ("select", "radio"):
+            decline = next((o for o in f.options if DECLINE.search(o)), None)
+            if decline:
+                f.value, f.source, f.note = decline, "policy", "«Prefiero no decirlo»"
+
+
+def stuck_reason(s: ApplySession) -> str | None:
+    """Why the code cannot finish this form by itself (None: it can)."""
+    fields = s.fields or []
+    if not fields:
+        return "el código no encontró el formulario (otro paso, un widget propio o una cuenta)"
+    if s.captcha:
+        return "la página muestra un CAPTCHA"
+    errors = [f["label"] for f in fields if (f.get("note") or "").startswith("No se pudo rellenar")]
+    if errors:
+        return f"{len(errors)} campos que el código no pudo rellenar ({'; '.join(errors[:4])})"
+
+    def unresolved(f: dict) -> bool:
+        if not f.get("required"):
+            return False
+        if f.get("kind") == "file":
+            return not f.get("value") and not f.get("current")
+        return not f.get("filled") and not f.get("current")
+
+    open_required = [f["label"] for f in fields if unresolved(f)]
+    if open_required:
+        return f"{len(open_required)} campos obligatorios sin resolver ({'; '.join(x[:60] for x in open_required[:4])})"
+    return None
+
+
+def _ensure_kit(db: Session, s: ApplySession) -> list[dict]:
+    """Prepared answers to common questions (cheap one-shot model), so the agent never drafts them itself."""
+    if not (s.kit or {}).get("answers"):
+        try:
+            prepare_kit(db, s.id)
+            db.refresh(s)
+        except Exception:  # noqa: BLE001 - the agent can still work from the facts
+            return []
+    return (s.kit or {}).get("answers") or []
+
+
+AGENT_MESSAGES = {
+    "ready": "El agente lo dejó todo listo y se detuvo antes de enviar: revísalo en la ventana y envíalo.",
+    "submitted": "El agente dice que la envió, pero no vio confirmación: compruébalo y pulsa «Ya está enviada».",
+    "needs_human": "Necesita tu intervención: ",
+    "failed": "El agente no pudo terminar: ",
+}
+
+
+def agent_pass(db: Session, s: ApplySession, lr: LiveRun, cfg: automation.AutomationSettings, backend: agent.Backend,
+               reason: str) -> agent.AgentReport:
+    """Hand the application to Claude Code in the browser, with a brief of everything already decided."""
+    kit = _ensure_kit(db, s)
+    cdp = None
+    url = s.form_url or s.url
+    if backend == "agent":
+        cdp, url = browser.run(lambda w: w.cdp_url_for(s.id, s.form_url), timeout=90)
+    brief = briefs.application(
+        s.company, s.role, url, s.fields or [], kit,
+        str(_abs(s.cv_file)) if s.cv_file else None, str(_abs(s.cover_file)) if s.cover_file else None,
+        backend, cfg.auto_submit, cfg.accept_required_consent, reason,
+    )
+    lr.emit("info", f"Paso al agente: {reason}")
+    report, cost = agent.run(backend, brief, lr, cfg.agent_model, cfg.max_budget_usd, cdp)
+    s.mode = backend
+    s.agent_cost = round((s.agent_cost or 0) + (cost or 0), 4)
+    s.agent_log = [*(s.agent_log or []), {**report.model_dump(), "backend": backend, "cost": cost, "reason": reason,
+                                          "at": datetime.now().isoformat(timespec="seconds")}]
+    if backend == "agent":
+        try:
+            browser.run(_screenshot(s.id), timeout=60)
+            s.has_screenshot = (SCREENS / f"{s.id}.png").is_file()
+        except Exception:  # noqa: BLE001
+            pass
+    db.commit()
+    if report.status == "submitted" and report.confirmation:
+        mark_submitted(db, s.id, note=f"applied via JobPilot browser agent ({backend})")
+    elif report.status != "external":
+        pending = "; ".join(report.pending[:6])
+        message = AGENT_MESSAGES.get(report.status, "")
+        if report.status in ("needs_human", "failed"):
+            message += pending or report.summary
+        elif pending:
+            message += f" Pendiente: {pending}"
+        s.status, s.message = "review", message or report.summary
+        db.commit()
+    return report
+
+
+def run_pipeline(db: Session, s: ApplySession, lr: LiveRun, cfg: automation.AutomationSettings,
+                 human_wait: int = HUMAN_WAIT_SECONDS) -> str:
+    """The whole application with the engine the site calls for. Returns the session's final status."""
+    for _hop in range(2):  # an external apply (LinkedIn -> company ATS) gets one more pass on the new site
+        mode, why = automation.mode_for(s.form_url or s.url, cfg.rules)
+        s.mode = mode
+        db.commit()
+        if mode == "chrome":
+            report = agent_pass(db, s, lr, cfg, "chrome", why or "este sitio funciona mejor en tu navegador real")
+            if report.status == "external" and report.external_url.startswith("http"):
+                s.form_url, s.ats = forms.apply_url(report.external_url), forms.detect_ats(report.external_url)
+                db.commit()
+                lr.emit("text", f"La solicitud sigue en {s.ats}: continúo ahí → {s.form_url}")
+                continue
+            return s.status
+        blocker = _scan_and_fill(db, s, lr, cfg=cfg, human_wait=human_wait)
+        if lr.cancel.is_set():
+            return s.status
+        if blocker:
+            if cfg.escalate:
+                # The automated window is being challenged: the candidate's real browser usually is not
+                lr.emit("info", "La ventana automatizada está bloqueada: lo intento en tu Chrome con Claude in Chrome.")
+                agent_pass(db, s, lr, cfg, "chrome",
+                           "el Chrome automatizado de JobPilot recibió una verificación anti-bot o un inicio de sesión")
+            else:
+                s.status = "review"
+                db.commit()
+            return s.status
+        reason = stuck_reason(s)
+        if mode == "agent" or (reason and cfg.escalate):
+            agent_pass(db, s, lr, cfg, "agent", reason or why)
+            return s.status
+        if cfg.auto_submit and not reason:
+            try:
+                result = submit(db, s.id)
+            except AppError as e:
+                result = {"confirmed": False}
+                lr.emit("info", e.message)
+            if result["confirmed"]:
+                return "submitted"
+            if cfg.escalate:
+                db.refresh(s)
+                agent_pass(db, s, lr, cfg, "agent",
+                           "pulsé enviar pero no vi confirmación: puede haber otro paso o un error en el formulario")
+        return s.status
+    return s.status
 
 
 def start(session_id: int) -> int:
@@ -278,7 +440,9 @@ def start(session_id: int) -> int:
             s = _get(db, session_id)
             try:
                 lr.emit("info", f"Abriendo {s.form_url} ({s.ats})")
-                _scan_and_fill(db, s, lr)
+                status = run_pipeline(db, s, lr, automation.load(db))
+                lr.emit("result", "Enviada y registrada en el tracker." if status == "submitted"
+                        else s.message or "Lista para revisar. No se ha enviado nada.")
             except Exception as e:
                 s.status, s.message = "failed", getattr(e, "message", str(e))[:500]
                 db.commit()
@@ -303,6 +467,28 @@ def rescan(session_id: int) -> int:
             return {"session_id": s.id}
 
     return manager.start_task("apply", f"Releer formulario: {_title(session_id)}", fn)
+
+
+def continue_with_agent(session_id: int, backend: agent.Backend) -> int:
+    """The candidate asks Claude to take over from where the session is."""
+
+    def fn(lr: LiveRun):
+        with SessionLocal() as db:
+            s = _get(db, session_id)
+            cfg = automation.load(db)
+            why = stuck_reason(s)
+            report = agent_pass(db, s, lr, cfg, backend, "el candidato pidió que continúe el agente" + (f" ({why})" if why else ""))
+            if report.status == "external" and report.external_url.startswith("http"):
+                s.form_url, s.ats = forms.apply_url(report.external_url), forms.detect_ats(report.external_url)
+                db.commit()
+                run_pipeline(db, s, lr, cfg)
+            return {"session_id": s.id, "status": s.status}
+
+    run_id = manager.start_task("apply", f"Agente: {_title(session_id)}", fn)
+    with SessionLocal() as db:
+        _get(db, session_id).run_id = run_id
+        db.commit()
+    return run_id
 
 
 def _title(session_id: int) -> str:

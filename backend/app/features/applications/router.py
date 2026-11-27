@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -18,6 +20,7 @@ def _out(s: ApplySession) -> dict:
         "cover_file": s.cover_file, "fields": s.fields, "captcha": s.captcha, "message": s.message,
         "has_screenshot": s.has_screenshot, "run_id": s.run_id, "created_at": s.created_at.isoformat(),
         "submitted_at": s.submitted_at.isoformat() if s.submitted_at else None,
+        "mode": s.mode, "agent_cost": s.agent_cost, "agent_log": s.agent_log or [], "autopilot": bool(s.autopilot),
     }
 
 
@@ -96,6 +99,18 @@ def submit(session_id: int, body: SubmitIn, db: Session = Depends(get_db)):
     if not body.confirm:
         raise AppError("Falta la confirmación explícita para enviar", 422)
     return service.submit(db, session_id)
+
+
+class AgentIn(BaseModel):
+    backend: Literal["agent", "chrome"] = "agent"
+
+
+@router.post("/{session_id}/agent")
+def continue_with_agent(session_id: int, body: AgentIn, db: Session = Depends(get_db)):
+    """Claude Code takes over in the browser: in JobPilot's window (agent) or in the candidate's Chrome (chrome)."""
+    if not db.get(ApplySession, session_id):
+        raise NotFound("Sesión no encontrada")
+    return {"run_id": service.continue_with_agent(session_id, body.backend)}
 
 
 @router.post("/{session_id}/handoff")

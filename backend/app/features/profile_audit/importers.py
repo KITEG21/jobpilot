@@ -30,6 +30,7 @@ class Channel:
     text: str = ""
     error: str | None = None
     meta: dict = field(default_factory=dict)
+    raw: dict | None = field(default=None, repr=False)  # structured source data (GitHub API), never sent to the UI
 
     def preview(self) -> dict:
         return {
@@ -156,57 +157,90 @@ def _gh_client() -> httpx.Client:
     return httpx.Client(base_url="https://api.github.com", headers=headers, timeout=20)
 
 
-def github_channel(username: str | None, top_readmes: int = 5) -> Channel:
-    if not username:
-        return Channel("github", False, error="Sin usuario de GitHub")
+PINNED_QUERY = """query($login: String!) { user(login: $login) { pinnedItems(first: 6, types: REPOSITORY) { nodes {
+  ... on Repository { name } } } } }"""
+
+
+def github_data(username: str, top_readmes: int = 5) -> dict:
+    """Profile, own repos (most starred / recent first), social accounts, the profile README, the top READMEs and,
+    with GITHUB_TOKEN (GraphQL needs one), the pinned repos. Raises AppError with a user-facing message."""
     try:
         with _gh_client() as gh:
             user = gh.get(f"/users/{username}")
             if user.status_code == 404:
-                return Channel("github", False, username, error="Usuario de GitHub no encontrado")
+                raise AppError("Usuario de GitHub no encontrado", 404)
             if user.status_code == 403:
-                return Channel("github", False, username, error="Límite de la API de GitHub; añade GITHUB_TOKEN a .env")
+                raise AppError("Límite de la API de GitHub; añade GITHUB_TOKEN a .env", 429)
             user.raise_for_status()
-            u = user.json()
             repos = gh.get(f"/users/{username}/repos", params={"per_page": 100, "sort": "pushed"}).json()
+            repos = repos if isinstance(repos, list) else []
             own = [r for r in repos if isinstance(r, dict) and not r.get("fork")]
-            forks = len(repos) - len(own) if isinstance(repos, list) else 0
             ranked = sorted(own, key=lambda r: (r.get("stargazers_count", 0), r.get("pushed_at") or ""), reverse=True)
+            social = gh.get(f"/users/{username}/social_accounts")
+            pinned = None
+            if settings.github_token:
+                res = gh.post("/graphql", json={"query": PINNED_QUERY, "variables": {"login": username}})
+                nodes = (((res.json().get("data") or {}).get("user") or {}).get("pinnedItems") or {}).get("nodes") if res.status_code == 200 else None
+                pinned = [n["name"] for n in nodes if n] if nodes is not None else None
 
             def readme(full_name: str) -> str | None:
                 res = gh.get(f"/repos/{full_name}/readme", headers={"Accept": "application/vnd.github.raw"})
-                return res.text[:2500] if res.status_code == 200 else None
+                return res.text if res.status_code == 200 else None
 
-            profile_readme = readme(f"{username}/{username}")
-            languages: dict[str, int] = {}
-            for r in own:
-                if r.get("language"):
-                    languages[r["language"]] = languages.get(r["language"], 0) + 1
-
-            lines = [
-                f"GitHub user: {u.get('login')} · name: {u.get('name')} · bio: {(u.get('bio') or '').strip() or '(empty)'}",
-                f"Company: {u.get('company') or '-'} · location: {u.get('location') or '-'} · blog: {u.get('blog') or '-'} · "
-                f"followers: {u.get('followers')} · public repos: {u.get('public_repos')} ({forks} forks)",
-                "Languages by repo count: " + ", ".join(f"{k} {v}" for k, v in sorted(languages.items(), key=lambda x: -x[1])),
-                f"Profile README ({username}/{username}): " + ("present" if profile_readme else "MISSING"),
-            ]
-            if profile_readme:
-                lines.append(profile_readme)
-            lines.append("\nRepositories (own, not forks), most starred / recent first:")
-            for r in ranked[:20]:
-                lines.append(
-                    f"- {r['name']} [{r.get('language') or '-'}] ★{r.get('stargazers_count', 0)} · "
-                    f"pushed {str(r.get('pushed_at') or '')[:10]} · topics: {', '.join(r.get('topics') or []) or '-'} · "
-                    f"description: {r.get('description') or '(none)'} · homepage: {r.get('homepage') or '-'}"
-                )
-            for r in ranked[:top_readmes]:
-                text = readme(r["full_name"])
-                lines.append(f"\n## README of {r['name']}\n" + (text or "(no README)"))
+            readme_names = list(dict.fromkeys([*(pinned or []), *(r["name"] for r in ranked[:top_readmes])]))
+            by_name = {r["name"]: r for r in own}
+            return {
+                "user": user.json(),
+                "repos": ranked,
+                "forks": len(repos) - len(own),
+                "social": [s for s in social.json() if isinstance(s, dict)] if social.status_code == 200 else [],
+                "pinned": pinned,
+                "profile_readme": readme(f"{username}/{username}"),
+                "readmes": {n: readme(by_name[n]["full_name"]) for n in readme_names if n in by_name},
+            }
     except httpx.HTTPError as e:
-        return Channel("github", False, username, error=f"No se pudo consultar GitHub: {e}")
-    text = "\n".join(lines)
-    return Channel("github", True, f"https://github.com/{username}", text[: LIMITS["github"]],
-                   meta={"repos": len(own), "has_profile_readme": bool(profile_readme)})
+        raise AppError(f"No se pudo consultar GitHub: {e}", 502) from e
+
+
+def github_channel(username: str | None, top_readmes: int = 5) -> Channel:
+    if not username:
+        return Channel("github", False, error="Sin usuario de GitHub")
+    try:
+        data = github_data(username, top_readmes)
+    except AppError as e:
+        return Channel("github", False, username, error=e.message)
+    return Channel("github", True, f"https://github.com/{username}", github_text(data)[: LIMITS["github"]],
+                   meta={"repos": len(data["repos"]), "has_profile_readme": bool(data["profile_readme"])}, raw=data)
+
+
+def github_text(data: dict) -> str:
+    u, own, profile_readme = data["user"], data["repos"], data["profile_readme"]
+    username = u.get("login")
+    languages: dict[str, int] = {}
+    for r in own:
+        if r.get("language"):
+            languages[r["language"]] = languages.get(r["language"], 0) + 1
+    lines = [
+        f"GitHub user: {u.get('login')} · name: {u.get('name')} · bio: {(u.get('bio') or '').strip() or '(empty)'}",
+        f"Company: {u.get('company') or '-'} · location: {u.get('location') or '-'} · blog: {u.get('blog') or '-'} · "
+        f"followers: {u.get('followers')} · public repos: {u.get('public_repos')} ({data['forks']} forks)",
+        "Social accounts: " + (", ".join(s.get("url", "") for s in data["social"]) or "-"),
+        "Languages by repo count: " + ", ".join(f"{k} {v}" for k, v in sorted(languages.items(), key=lambda x: -x[1])),
+        "Pinned repos: " + ((", ".join(data["pinned"]) or "(none)") if data["pinned"] is not None else "unknown (needs GITHUB_TOKEN)"),
+        f"Profile README ({username}/{username}): " + ("present" if profile_readme else "MISSING"),
+    ]
+    if profile_readme:
+        lines.append(profile_readme[:2500])
+    lines.append("\nRepositories (own, not forks), most starred / recent first:")
+    for r in own[:20]:
+        lines.append(
+            f"- {r['name']} [{r.get('language') or '-'}] ★{r.get('stargazers_count', 0)} · "
+            f"pushed {str(r.get('pushed_at') or '')[:10]} · topics: {', '.join(r.get('topics') or []) or '-'} · "
+            f"description: {r.get('description') or '(none)'} · homepage: {r.get('homepage') or '-'}"
+        )
+    for name, text in data["readmes"].items():
+        lines.append(f"\n## README of {name}\n" + (text[:2500] if text else "(no README)"))
+    return "\n".join(lines)
 
 
 # --- portfolio ---

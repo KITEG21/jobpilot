@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `.dark` class on <html> (set from the theme toggle / system preference). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Softer, slightly cooler neutrals with a deeper dark end. */
+  --color-slate-50: oklch(0.985 0.003 265);
+  --color-slate-100: oklch(0.965 0.006 265);
+  --color-slate-200: oklch(0.925 0.01 265);
+  --color-slate-300: oklch(0.87 0.014 265);
+  --color-slate-400: oklch(0.71 0.02 265);
+  --color-slate-500: oklch(0.56 0.022 265);
+  --color-slate-600: oklch(0.45 0.022 265);
+  --color-slate-700: oklch(0.37 0.022 265);
+  --color-slate-800: oklch(0.27 0.018 265);
+  --color-slate-900: oklch(0.205 0.016 265);
+  --color-slate-950: oklch(0.15 0.014 265);
+
+  --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -4px rgb(15 23 42 / 0.08);
+  --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 12px 32px -8px rgb(15 23 42 / 0.16);
+  --shadow-glow: 0 6px 20px -6px rgb(99 102 241 / 0.55);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-in: fade-in 0.35s var(--ease-out-soft) both;
+  --animate-pop-in: pop-in 0.25s var(--ease-out-soft) both;
+  --animate-backdrop: backdrop-in 0.2s ease-out both;
+  /* Opacity only: a transform here would trap fixed-position modals inside the page. */
+  --animate-page-in: backdrop-in 0.3s ease-out;
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv11", "ss01";
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+    background-image:
+      radial-gradient(60rem 30rem at 100% -10%, rgb(99 102 241 / 0.07), transparent 70%),
+      radial-gradient(40rem 24rem at -10% 110%, rgb(14 165 233 / 0.05), transparent 70%);
+    background-attachment: fixed;
+  }
+  html.dark body {
+    background-image:
+      radial-gradient(60rem 30rem at 100% -10%, rgb(99 102 241 / 0.12), transparent 70%),
+      radial-gradient(40rem 24rem at -10% 110%, rgb(14 165 233 / 0.06), transparent 70%);
+  }
+  ::selection {
+    @apply bg-indigo-500/25;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply size-4 cursor-pointer accent-indigo-600;
+  }
+  select,
+  button,
+  a,
+  summary {
+    @apply cursor-pointer;
+  }
+  button:disabled,
+  select:disabled {
+    @apply cursor-not-allowed;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-indigo-500;
+  }
+  code,
+  pre,
+  .font-mono {
+    font-feature-settings: normal;
+  }
+
+  /* Thin, unobtrusive scrollbars. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-slate-300) transparent;
+  }
+  html.dark * {
+    scrollbar-color: var(--color-slate-700) transparent;
+  }
+
+  /* Tables: comfortable rows, quiet headers. */
+  thead {
+    @apply bg-slate-50/80 dark:bg-slate-800/30;
+  }
+  th {
+    @apply font-medium tracking-wide uppercase text-[0.7rem] text-slate-500 dark:text-slate-400;
+  }
+  tbody tr {
+    @apply transition-colors duration-150;
+  }
+}
+
+@layer base {
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility card {
+  @apply rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-soft backdrop-blur-sm transition-[border-color,box-shadow,transform] duration-200 dark:border-slate-800 dark:bg-slate-900/70 dark:shadow-none;
+}
+/* Clickable cards: lift on hover. */
+@utility card-interactive {
+  @apply card hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lift active:translate-y-0 dark:hover:border-indigo-500/50;
+}
+@utility btn {
+  @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-medium whitespace-nowrap transition-all duration-150 select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45;
+}
+@utility btn-primary {
+  @apply btn bg-linear-to-b from-indigo-500 to-indigo-600 text-white shadow-sm shadow-indigo-600/25 hover:from-indigo-500 hover:to-indigo-500 hover:shadow-glow;
+}
+@utility btn-ghost {
+  @apply btn border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700/80 dark:bg-slate-800/40 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800;
+}
+@utility btn-danger {
+  @apply btn border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50 dark:border-red-900/70 dark:bg-transparent dark:text-red-300 dark:hover:bg-red-950/60;
+}
+@utility input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-xs transition-[border-color,box-shadow] duration-150 outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700/80 dark:bg-slate-900/60 dark:placeholder:text-slate-500 dark:hover:border-slate-600 dark:focus:border-indigo-400 dark:disabled:bg-slate-800/40;
+}
+@utility label {
+  @apply mb-1.5 block text-xs font-medium text-slate-600 dark:text-slate-400;
+}
+@utility badge {
+  @apply inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-black/5 ring-inset dark:ring-white/10;
+}
+@utility h1 {
+  @apply text-2xl font-semibold tracking-tight text-slate-900 sm:text-[1.75rem] dark:text-white;
+}
+@utility muted {
+  @apply text-sm text-slate-500 dark:text-slate-400;
+}
+@utility section-title {
+  @apply mb-3 flex items-center gap-2 text-[0.95rem] font-semibold tracking-tight;
+}

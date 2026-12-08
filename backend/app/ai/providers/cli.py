@@ -54,6 +54,20 @@ def _generic_prompt(command: str, arguments: str) -> str:
     )
 
 
+def workspace_allowlist() -> list[str]:
+    """permissions.allow of the workspace's .claude/settings.json. Claude Code ignores a project's allowlist until the
+    folder is trusted interactively, which a headless run never is; passed as --allowedTools the same entries apply,
+    so the workflows can run the workspace's own tools (fetch_page.py, posting_guard.py...)."""
+    from app.workspace import files
+
+    try:
+        data = json.loads((files.root() / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    allow = (data.get("permissions") or {}).get("allow") or []
+    return [a for a in allow if isinstance(a, str) and a.strip()]
+
+
 class CliAgent:
     id: str
     label: str
@@ -116,6 +130,8 @@ class ClaudeCode(CliAgent):
             self._require(), "-p", f"/{command} {arguments}".strip(), "--output-format", "stream-json", "--verbose",
             "--permission-mode", settings.claude_permission_mode,
         ]
+        if allowed := workspace_allowlist():
+            argv += ["--allowedTools", *allowed]
         if resume:
             argv += ["--resume", resume]
         return argv
@@ -124,6 +140,9 @@ class ClaudeCode(CliAgent):
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
+            if "permissions.allow entries" in line and "not been trusted" in line:
+                # Harmless: agent_command passes the same allowlist as --allowedTools
+                return {"kind": "info", "text": "Permisos del workspace aplicados por línea de comandos (no hace falta marcarlo como de confianza)"}
             return super().format_line(line)
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init":

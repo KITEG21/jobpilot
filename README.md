@@ -297,7 +297,8 @@ Gupy and similar sites once, in that window.
 - Writes are atomic and serialized inside JobPilot. A Claude Code session in a terminal does not
   take JobPilot's lock, so avoid running the same workflow in both places at once.
 - Headless Claude Code runs use `CLAUDE_PERMISSION_MODE` (default `acceptEdits`) and the workspace's
-  `.claude/settings.json` allowlist.
+  `.claude/settings.json` allowlist, passed as `--allowedTools` (Claude Code ignores a project's allowlist until the
+  folder is trusted interactively, which a headless run never is).
 - JobPilot never pushes anything. `workspace/` and exported `.zip` packages hold personal data
   (CV, contact details, applications): they are git-ignored, so share them only on purpose.
 

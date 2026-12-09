@@ -12,7 +12,7 @@ from app.ai.providers.cli import CliAgent
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.features.runs.models import Run
-from app.workspace import files
+from app.workspace import files, postings
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +92,7 @@ def start_task(kind: str, title: str, fn: Callable[[LiveRun], dict | None], **fi
 
 
 def start_workflow(agent: CliAgent, command: str, arguments: str, resume: str | None = None) -> int:
-    argv = agent.agent_command(command, arguments, resume)
+    argv = agent.agent_command(command, postings.workflow_arguments(command, arguments), resume)
 
     def fn(lr: LiveRun) -> dict:
         lr.emit("info", f"{agent.label}: /{command} {arguments}".strip())

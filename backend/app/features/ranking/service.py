@@ -20,7 +20,7 @@ from app.ai.base import AIError
 from app.core.config import settings
 from app.core.errors import AppError
 from app.features.runs.manager import LiveRun
-from app.workspace import files, portals, tools
+from app.workspace import files, portals, postings, tools
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +80,10 @@ def _portal_for(job: dict) -> portals.Portal | None:
 
 
 def fetch_posting(job: dict) -> tuple[str | None, str | None]:
-    """(text, error). Portal CLI first, then fetch_page.py (09-web-research.md's escalation order)."""
+    """(text, error). Text the candidate pasted first, then the portal CLI, then fetch_page.py (09-web-research.md's
+    escalation order)."""
+    if saved := postings.read(job):
+        return saved, None
     portal = _portal_for(job)
     if portal:
         try:
@@ -115,7 +118,9 @@ def fetch_posting(job: dict) -> tuple[str | None, str | None]:
     return body, None
 
 
-def triage(db: Session, keys: list[str] | None, limit: int, lr: LiveRun | None = None, provider: str | None = None) -> dict:
+def triage(db: Session, keys: list[str] | None, limit: int, lr: LiveRun | None = None, provider: str | None = None,
+           texts: dict[str, str] | None = None) -> dict:
+    """`texts`: posting text by key, for postings the candidate pasted (their page cannot be fetched)."""
     def say(kind: str, text: str):
         if lr:
             lr.emit(kind, text)
@@ -137,7 +142,7 @@ def triage(db: Session, keys: list[str] | None, limit: int, lr: LiveRun | None =
         if lr and lr.cancel.is_set():
             break
         label = f"[{index}/{len(candidates)}] {job['title']} · {job['company']}"
-        text, error = fetch_posting(job)
+        text, error = (texts[job["key"]], None) if texts and texts.get(job["key"]) else fetch_posting(job)
         if text is None:
             say("info", f"{label}: inaccesible ({error})")
             results.append({"key": job["key"], "status": "unreachable", "fetch_error": error})

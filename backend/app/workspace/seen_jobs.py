@@ -87,6 +87,19 @@ def set_status(key: str, status: str, reason: str | None = None) -> dict:
         return {"key": key, **seen[key]}
 
 
+def set_posting_file(key: str, relative: str) -> dict:
+    """Link the posting text the candidate pasted (documents/postings/) to the entry."""
+    path = files.seen_jobs_path()
+    with files.workspace_lock():
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        seen = _seen(doc)
+        if key not in seen:
+            raise NotFound("Oferta no encontrada")
+        seen[key]["posting_file"] = relative
+        files.write_atomic(path, json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+        return {"key": key, **seen[key]}
+
+
 def stats() -> dict:
     counts: dict[str, int] = {}
     portals: dict[str, int] = {}

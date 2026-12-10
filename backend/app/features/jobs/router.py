@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.database import SessionLocal, get_db
+from app.features.jobs import intake
+from app.features.runs import manager
 from app.features.search_profiles.service import profile_job_keys
 from app.workspace import seen_jobs, tools, tracker
 
@@ -23,6 +25,24 @@ def list_jobs(
     keys = profile_job_keys(db, profile_id) if profile_id else None
     jobs = seen_jobs.query(status=status or None, portal=portal, text=q, min_score=min_score, keys=keys)
     return {"total": len(jobs), "items": jobs[offset : offset + limit]}
+
+
+class IntakeIn(BaseModel):
+    url: str
+    title: str = ""
+    company: str = ""
+    text: str = ""
+    rank: bool = True
+
+
+@router.post("/intake")
+def add_by_link(body: IntakeIn):
+    """Add a posting from its link; the run summary carries its key, for the next step of the flow."""
+    def fn(lr):
+        with SessionLocal() as db:
+            return intake.add(db, lr, body.url, body.title, body.company, body.text, body.rank)
+
+    return {"run_id": manager.start_task("intake", "Añadir oferta por enlace", fn)}
 
 
 @router.get("/stats")

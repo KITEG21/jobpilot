@@ -12,3 +12,4 @@ backend/data/
 /workspace.bak-*/
 /jobpilot-datos-*.zip
 backend/*.db.bak-*
+frontend/*.tsbuildinfo

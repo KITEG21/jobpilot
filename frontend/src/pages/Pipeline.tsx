@@ -8,13 +8,13 @@ import { ErrorBox, Modal, PageHeader } from "../components/ui";
 import { api, startWorkflow, type TrackerRow } from "../lib/api";
 
 const COLUMNS = [
-  { status: "drafted", label: "Borrador", dot: "bg-slate-400" },
-  { status: "applied", label: "Enviada", dot: "bg-sky-500" },
-  { status: "interview", label: "Entrevista", dot: "bg-indigo-500" },
-  { status: "offer", label: "Oferta", dot: "bg-emerald-500" },
+  { status: "drafted", label: "Draft", dot: "bg-slate-400" },
+  { status: "applied", label: "Applied", dot: "bg-sky-500" },
+  { status: "interview", label: "Interview", dot: "bg-indigo-500" },
+  { status: "offer", label: "Offer", dot: "bg-emerald-500" },
 ];
 const CLOSED_LABEL: Record<string, string> = {
-  hired: "Contratado", rejected: "Rechazado", no_response: "Sin respuesta", offer_declined: "Oferta rechazada", withdrawn: "Retirada",
+  hired: "Hired", rejected: "Rejected", no_response: "No response", offer_declined: "Offer declined", withdrawn: "Withdrawn",
 };
 
 export default function PipelinePage() {
@@ -31,8 +31,8 @@ export default function PipelinePage() {
     <div>
       <PageHeader
         title="Pipeline"
-        subtitle="Tus aplicaciones en job_search_tracker.csv. Los cambios siguen las reglas de /outcome: solo se tocan status, notes y date."
-        actions={<button className="btn-ghost" onClick={() => setShowClosed(!showClosed)}>{showClosed ? "Ocultar" : "Ver"} cerradas ({closed.length})</button>}
+        subtitle="Your applications in job_search_tracker.csv. Changes follow /outcome's rules: only status, notes and date are touched."
+        actions={<button className="btn-ghost" onClick={() => setShowClosed(!showClosed)}>{showClosed ? "Hide" : "Show"} closed ({closed.length})</button>}
       />
       <ErrorBox error={tracker.error} />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -45,7 +45,7 @@ export default function PipelinePage() {
                 <span className="badge bg-white tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">{items.length}</span>
               </h2>
               <div className="-m-1 max-h-[70vh] space-y-2 overflow-y-auto p-1">
-                {!items.length && <p className="rounded-xl border border-dashed border-slate-300 py-6 text-center text-xs text-slate-400 dark:border-slate-700">Vacío</p>}
+                {!items.length && <p className="rounded-xl border border-dashed border-slate-300 py-6 text-center text-xs text-slate-400 dark:border-slate-700">Empty</p>}
                 {items.map((r) => <RowCard key={r.id} row={r} onClick={() => setOpen(r)} />)}
               </div>
             </div>
@@ -81,7 +81,7 @@ function RowCard({ row, onClick }: { row: TrackerRow; onClick: () => void }) {
       <div className="mt-2 flex flex-wrap gap-1 text-xs text-slate-500 dark:text-slate-400">
         <span>{row.date}</span>
         {row.fit_rating && <span>· fit {row.fit_rating}</span>}
-        {row.deadline && <span>· cierra {row.deadline}</span>}
+        {row.deadline && <span>· closes {row.deadline}</span>}
       </div>
     </button>
   );
@@ -112,36 +112,36 @@ function RowModal({ row, statuses, onClose }: { row: TrackerRow; statuses: strin
         <p className="muted">{row.sector} · {row.channel} · {row.date}{row.fit_rating ? ` · fit ${row.fit_rating}` : ""}</p>
         {row.notes && <p className="whitespace-pre-wrap rounded-xl bg-slate-100 p-3 dark:bg-slate-800">{row.notes}</p>}
         <div className="flex flex-wrap gap-2">
-          {row.source && <a className="btn-ghost" href={row.source} target="_blank" rel="noreferrer">Oferta ↗</a>}
+          {row.source && <a className="btn-ghost" href={row.source} target="_blank" rel="noreferrer">Posting ↗</a>}
           {row.status === "drafted" && row.source?.startsWith("http") && (
             <button
               className="btn-primary"
               disabled={assisted.isPending}
-              onClick={() => assisted.mutate({ tracker_row: row.id }, { onSuccess: (sess) => navigate(`/aplicar?sesion=${sess.id}`) })}
+              onClick={() => assisted.mutate({ tracker_row: row.id }, { onSuccess: (sess) => navigate(`/apply?session=${sess.id}`) })}
             >
-              Aplicar asistido
+              Assisted apply
             </button>
           )}
           <button className="btn-ghost" disabled={interview.isPending || runId != null} onClick={() => interview.mutate()}>
-            Preparar entrevista (/interview)
+            Prepare interview (/interview)
           </button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label className="label">Estado</label>
+            <label className="label">Status</label>
             <select className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
               {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div className="sm:col-span-2">
-            <label className="label">Nota (se añade con fecha; sin comas ni comillas)</label>
-            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="p. ej. entrevista técnica agendada" />
+            <label className="label">Note (added with the date; no commas or quotes)</label>
+            <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. technical interview scheduled" />
           </div>
         </div>
         <ErrorBox error={save.error || interview.error || assisted.error} />
         <div className="flex justify-end gap-2">
-          <button className="btn-ghost" onClick={onClose}>Cerrar</button>
-          <button className="btn-primary" disabled={save.isPending || (status === row.status && !note)} onClick={() => save.mutate()}>Guardar</button>
+          <button className="btn-ghost" onClick={onClose}>Close</button>
+          <button className="btn-primary" disabled={save.isPending || (status === row.status && !note)} onClick={() => save.mutate()}>Save</button>
         </div>
         {runId && <RunLog runId={runId} />}
         {(row.cv_file || row.cover_letter_file) && (

@@ -18,7 +18,7 @@ PRESETS = [
         "slug": "remoteok",
         "name": "Remote OK",
         "kind": "json",
-        "notes": "Empleos remotos. Un único feed, filtrado por tus queries.",
+        "notes": "Remote jobs. A single feed, filtered by your queries.",
         "config": {
             "url": "https://remoteok.com/api",
             "items": "",
@@ -31,7 +31,7 @@ PRESETS = [
         "slug": "himalayas",
         "name": "Himalayas",
         "kind": "json",
-        "notes": "Empleos remotos que indican qué países y husos horarios aceptan. Últimos 100, filtrados por tus queries.",
+        "notes": "Remote jobs that state which countries and time zones they accept. Latest 100, filtered by your queries.",
         "config": {
             "url": "https://himalayas.app/jobs/api?limit=100",
             "items": "jobs",
@@ -43,7 +43,7 @@ PRESETS = [
         "slug": "arbeitnow",
         "name": "Arbeitnow",
         "kind": "json",
-        "notes": "Empleos en Europa y remotos, sobre todo en Alemania. Última página, filtrada por tus queries.",
+        "notes": "Jobs in Europe and remote, mostly in Germany. Latest page, filtered by your queries.",
         "config": {
             "url": "https://www.arbeitnow.com/api/job-board-api",
             "items": "data",
@@ -55,7 +55,7 @@ PRESETS = [
         "slug": "wwr-backend",
         "name": "We Work Remotely: Back-End",
         "kind": "rss",
-        "notes": "Feed RSS de la categoría back-end. Los títulos tienen la forma «Empresa: Puesto».",
+        "notes": "RSS feed of the back-end category. Titles have the form 'Company: Role'.",
         "config": {
             "url": "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss",
             "fields": {"title": "title", "url": "link", "location": "region", "posted_date": "pubDate",
@@ -67,7 +67,7 @@ PRESETS = [
         "slug": "wwr-fullstack",
         "name": "We Work Remotely: Full-Stack",
         "kind": "rss",
-        "notes": "Feed RSS de la categoría full-stack.",
+        "notes": "RSS feed of the full-stack category.",
         "config": {
             "url": "https://weworkremotely.com/categories/remote-full-stack-programming-jobs.rss",
             "fields": {"title": "title", "url": "link", "location": "region", "posted_date": "pubDate",

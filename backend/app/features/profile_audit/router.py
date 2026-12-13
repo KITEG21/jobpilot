@@ -51,7 +51,7 @@ def start_audit(body: AuditInputs, db: Session = Depends(get_db)):
         with SessionLocal() as session:
             return service.run_audit(session, body, lr)
 
-    return {"id": manager.start_task("audit", "Auditoría del perfil", fn, provider=body.provider)}
+    return {"id": manager.start_task("audit", "Profile audit", fn, provider=body.provider)}
 
 
 def _summary(a: ProfileAudit) -> dict:
@@ -68,7 +68,7 @@ def list_audits(db: Session = Depends(get_db)):
 def get_audit(audit_id: int, db: Session = Depends(get_db)):
     a = db.get(ProfileAudit, audit_id)
     if not a:
-        raise NotFound("Auditoría no encontrada")
+        raise NotFound("Audit not found")
     return {**_summary(a), "inputs": a.inputs, "report": a.report, "applied_facts": a.applied_facts}
 
 

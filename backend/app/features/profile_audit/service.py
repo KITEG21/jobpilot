@@ -202,7 +202,7 @@ def run_audit(db: Session, inputs: AuditInputs, lr: LiveRun) -> dict:
         else:
             lr.emit("info", f"{ch.channel}: no disponible ({ch.error})")
     if not any(ch.available for ch in channels):
-        raise AppError("No hay ningún canal disponible para auditar", 422)
+        raise AppError("No channel is available to audit", 422)
     target_list = targets(db)
     from app.features.optimizer.service import (
         audit_checks,  # the optimizer builds on this module
@@ -210,10 +210,10 @@ def run_audit(db: Session, inputs: AuditInputs, lr: LiveRun) -> dict:
 
     checks = audit_checks(db, channels)
     if checks:
-        lr.emit("text", "Comprobaciones automáticas: " + " · ".join(
+        lr.emit("text", "Automatic checks: " + " · ".join(
             f"{k} {v.get('overall', v.get('total'))}" for k, v in checks.items()))
     system, prompt = build_prompt(channels, target_list, checks)
-    lr.emit("info", f"Analizando con IA ({len(system) + len(prompt)} caracteres de contexto)…")
+    lr.emit("info", f"Analyzing with AI ({len(system) + len(prompt)} characters of context)…")
     report, model = registry.complete_json(db, "profile_audit", system, prompt, ProfileReport, inputs.provider)
     report = _clamp(report)
     audit = ProfileAudit(
@@ -226,8 +226,8 @@ def run_audit(db: Session, inputs: AuditInputs, lr: LiveRun) -> dict:
     )
     db.add(audit)
     db.commit()
-    lr.emit("result", f"Puntuación global {report.overall_score}/100 · {sum(len(c.improvements) for c in report.channels)} "
-                      f"mejoras · {len(report.new_facts)} hechos nuevos ({model})")
+    lr.emit("result", f"Overall score {report.overall_score}/100 · {sum(len(c.improvements) for c in report.channels)} "
+                      f"improvements · {len(report.new_facts)} new facts ({model})")
     return {"audit_id": audit.id, "overall_score": report.overall_score}
 
 
@@ -237,7 +237,7 @@ def run_audit(db: Session, inputs: AuditInputs, lr: LiveRun) -> dict:
 def append_facts(db: Session, audit_id: int, facts: list[NewFact]) -> dict:
     audit = db.get(ProfileAudit, audit_id)
     if not audit:
-        raise AppError("Auditoría no encontrada", 404)
+        raise AppError("Audit not found", 404)
     path = files.root() / PROFILE_FILE
     with files.workspace_lock():
         text = path.read_text(encoding="utf-8")

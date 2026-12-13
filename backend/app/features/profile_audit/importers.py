@@ -104,7 +104,7 @@ def document_channel(channel: str, relative: str | None) -> Channel:
     except Exception as e:  # noqa: BLE001 - a broken PDF must not stop the other channels
         return Channel(channel, False, relative, error=f"No se pudo leer: {e}")
     if len(text) < 200:
-        return Channel(channel, False, relative, error="El archivo casi no tiene texto (¿un PDF escaneado?)")
+        return Channel(channel, False, relative, error="The file has almost no text (a scanned PDF?)")
     return Channel(channel, True, relative, text[: LIMITS[channel]])
 
 
@@ -170,7 +170,7 @@ def github_data(username: str, top_readmes: int = 5) -> dict:
             if user.status_code == 404:
                 raise AppError("Usuario de GitHub no encontrado", 404)
             if user.status_code == 403:
-                raise AppError("Límite de la API de GitHub; añade GITHUB_TOKEN a .env", 429)
+                raise AppError("GitHub API rate limit; add GITHUB_TOKEN to .env", 429)
             user.raise_for_status()
             repos = gh.get(f"/users/{username}/repos", params={"per_page": 100, "sort": "pushed"}).json()
             repos = repos if isinstance(repos, list) else []
@@ -268,7 +268,7 @@ def portfolio_channel(url: str | None, max_pages: int = 4) -> Channel:
     try:
         with httpx.Client(timeout=20, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
             if not robots_allows(url, client):
-                return Channel("portfolio", False, url, error="robots.txt no permite leer el portafolio")
+                return Channel("portfolio", False, url, error="robots.txt does not allow reading the portfolio")
             res = client.get(url)
             if res.status_code >= 400:
                 return Channel("portfolio", False, url, error=f"HTTP {res.status_code}")
@@ -294,6 +294,6 @@ def portfolio_channel(url: str | None, max_pages: int = 4) -> Channel:
             external = sorted({urljoin(str(res.url), h) for h in links if h.startswith("http") and host not in h})[:25]
             parts.append("External links: " + ", ".join(external))
     except httpx.HTTPError as e:
-        return Channel("portfolio", False, url, error=f"No se pudo leer el portafolio: {e}")
+        return Channel("portfolio", False, url, error=f"Could not read the portfolio: {e}")
     text = "\n\n".join(parts)
     return Channel("portfolio", True, url, text[: LIMITS["portfolio"]], meta={"pages": 1 + min(len(internal), max_pages - 1)})

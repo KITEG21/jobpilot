@@ -143,7 +143,7 @@ def robots_allows(url: str, client: httpx.Client) -> bool:
 
 def fetch(url: str, client: httpx.Client, check_robots: bool) -> str:
     if urlsplit(url).scheme not in ("http", "https"):
-        raise AppError(f"URL no válida: {url}", 422)
+        raise AppError(f"Invalid URL: {url}", 422)
     if check_robots and not robots_allows(url, client):
         raise AppError(f"robots.txt no permite leer {url}", 403)
     try:
@@ -172,10 +172,10 @@ def parse_json(body: str, config: dict) -> list[dict]:
     try:
         data = json.loads(body)
     except json.JSONDecodeError as e:
-        raise AppError("La fuente no devolvió JSON", 502) from e
+        raise AppError("The source did not return JSON", 502) from e
     items = dig(data, config.get("items", ""))
     if not isinstance(items, list):
-        raise AppError(f"No hay una lista en «{config.get('items') or '(raíz)'}»", 422)
+        raise AppError(f"There is no list at '{config.get('items') or '(root)'}'", 422)
     items = items[int(config.get("skip_first") or 0):][:MAX_ITEMS]
     fields = config.get("fields", {})
     return [{name: dig(item, path) for name, path in fields.items()} for item in items if isinstance(item, dict)]
@@ -185,7 +185,7 @@ def parse_rss(body: str, config: dict) -> list[dict]:
     try:
         root = ElementTree.fromstring(body.encode("utf-8"))
     except Exception as e:  # noqa: BLE001 - defusedxml raises several types for hostile XML
-        raise AppError("El feed no es XML válido", 502) from e
+        raise AppError("The feed is not valid XML", 502) from e
     fields = config.get("fields") or {"title": "title", "url": "link", "posted_date": "pubDate", "description": "description"}
     out = []
     # RSS <item> or Atom <entry>, any namespace
@@ -203,7 +203,7 @@ def parse_rss(body: str, config: dict) -> list[dict]:
 def parse_html(body: str, config: dict, base_url: str) -> list[dict]:
     selector = config.get("items")
     if not selector:
-        raise AppError("Falta el selector CSS de cada resultado (items)", 422)
+        raise AppError("The CSS selector for each result (items) is missing", 422)
     tree = HTMLParser(body)
     out = []
     for node in tree.css(selector)[:MAX_ITEMS]:
@@ -267,7 +267,7 @@ def expand(kind: str, config: dict) -> list[dict]:
     if kind in ATS_KINDS:
         companies = [c for c in config.get("companies", []) if c.get("slug")]
         if not companies:
-            raise AppError("Añade al menos una empresa (slug del ATS)", 422)
+            raise AppError("Add at least one company (ATS slug)", 422)
         out = []
         for c in companies:
             template = ATS_TEMPLATES[kind]
@@ -280,7 +280,7 @@ def expand(kind: str, config: dict) -> list[dict]:
     if kind not in ("json", "rss", "html"):
         raise AppError(f"Tipo de fuente desconocido: {kind}", 422)
     if not config.get("url"):
-        raise AppError("Falta la URL", 422)
+        raise AppError("The URL is missing", 422)
     return [{**config, "format": kind}]
 
 

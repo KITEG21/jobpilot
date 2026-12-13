@@ -32,14 +32,14 @@ class SourceIn(BaseModel):
     def _slug(cls, v: str) -> str:
         v = v.strip().lower()
         if not SLUG.match(v):
-            raise ValueError("solo minúsculas, números y guiones (2-59 caracteres)")
+            raise ValueError("lowercase letters, numbers and hyphens only (2-59 characters)")
         return v
 
     @field_validator("kind")
     @classmethod
     def _kind(cls, v: str) -> str:
         if v not in engine.KINDS:
-            raise ValueError(f"tipo no válido; usa uno de {', '.join(engine.KINDS)}")
+            raise ValueError(f"invalid type; use one of {', '.join(engine.KINDS)}")
         return v
 
 
@@ -54,7 +54,7 @@ class SourceOut(SourceIn):
 
 def _check(body: SourceIn) -> None:
     if body.slug in {p.id for p in portals.list_portals()}:
-        raise AppError(f"«{body.slug}» ya es un portal instalado; usa otro identificador", 409)
+        raise AppError(f"'{body.slug}' is already an installed portal; use another identifier", 409)
     engine.expand(body.kind, body.config)  # validates the config shape
 
 
@@ -85,7 +85,7 @@ def create_source(body: SourceIn, db: Session = Depends(get_db)):
         db.commit()
     except IntegrityError as e:
         db.rollback()
-        raise AppError("Ya existe una fuente con ese identificador", 409) from e
+        raise AppError("A source with that identifier already exists", 409) from e
     sync_search_queries(db)
     return src
 
@@ -100,7 +100,7 @@ def update_source(source_id: int, body: SourceIn, db: Session = Depends(get_db))
         db.commit()
     except IntegrityError as e:
         db.rollback()
-        raise AppError("Ya existe una fuente con ese identificador", 409) from e
+        raise AppError("A source with that identifier already exists", 409) from e
     sync_search_queries(db)
     return src
 
@@ -134,5 +134,5 @@ class DetectIn(BaseModel):
 def detect(body: DetectIn):
     found = engine.detect_board(body.url)
     if not found:
-        raise AppError("No reconozco esa URL como una bolsa de Greenhouse, Lever, Ashby o Workable", 422)
+        raise AppError("That URL is not recognized as a Greenhouse, Lever, Ashby or Workable board", 422)
     return found

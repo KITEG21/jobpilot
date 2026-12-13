@@ -47,13 +47,13 @@ interface Audit {
   applied_facts?: { line: string; date: string }[];
 }
 
-const CHANNEL_LABEL: Record<string, string> = { cv: "CV", linkedin: "LinkedIn", github: "GitHub", portfolio: "Portafolio" };
+const CHANNEL_LABEL: Record<string, string> = { cv: "CV", linkedin: "LinkedIn", github: "GitHub", portfolio: "Portfolio" };
 const DRAFT_LABEL: Record<string, string> = {
-  linkedin_headline: "Titular de LinkedIn",
-  linkedin_about: "«Acerca de» de LinkedIn",
-  github_bio: "Bio de GitHub",
-  github_profile_readme: "README de perfil de GitHub",
-  cv_summary: "Resumen del CV",
+  linkedin_headline: "LinkedIn headline",
+  linkedin_about: "LinkedIn \"About\"",
+  github_bio: "GitHub bio",
+  github_profile_readme: "GitHub profile README",
+  cv_summary: "CV summary",
 };
 const PRIORITY: Record<string, string> = {
   high: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
@@ -89,7 +89,7 @@ function AuditTab() {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/profile/linkedin", { method: "POST", body: form });
-      if (!res.ok) throw new Error((await res.json()).detail ?? "Error al subir");
+      if (!res.ok) throw new Error((await res.json()).detail ?? "Upload failed");
       return (await res.json()) as { path: string };
     },
     onSuccess: (r) => {
@@ -104,12 +104,12 @@ function AuditTab() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="muted max-w-3xl">Audita tu CV, LinkedIn, GitHub y portafolio frente a tus perfiles de búsqueda. Las propuestas solo usan hechos de tus fuentes; nada se escribe sin tu confirmación.</p>
+        <p className="muted max-w-3xl">Audits your CV, LinkedIn, GitHub and portfolio against your search profiles. Suggestions only use facts from your sources; nothing is written without your confirmation.</p>
         {command.data?.available && !command.data.installed ? (
-            <button className="btn-ghost" disabled={install.isPending} onClick={() => install.mutate()} title="Copia .claude/commands/audit-profile.md al workspace">
-              Instalar /audit-profile en el workspace
+            <button className="btn-ghost" disabled={install.isPending} onClick={() => install.mutate()} title="Copies .claude/commands/audit-profile.md to the workspace">
+              Install /audit-profile in the workspace
             </button>
-          ) : command.data?.installed ? <span className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">/audit-profile instalado</span> : null}
+          ) : command.data?.installed ? <span className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">/audit-profile installed</span> : null}
       </div>
       <ErrorBox error={data.error || install.error} />
 
@@ -118,44 +118,44 @@ function AuditTab() {
           <div>
             <label className="label">CV</label>
             <select className="input" value={inputs.cv_file ?? ""} onChange={(e) => set("cv_file", e.target.value)}>
-              <option value="">— ninguno —</option>
+              <option value="">— none —</option>
               {data.data.documents.cv.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
           <div>
-            <label className="label">LinkedIn (PDF exportado: Perfil → Más → Guardar en PDF)</label>
+            <label className="label">LinkedIn (exported PDF: Profile → More → Save to PDF)</label>
             <div className="flex gap-2">
               <select className="input" value={inputs.linkedin_file ?? ""} onChange={(e) => set("linkedin_file", e.target.value)}>
-                <option value="">— ninguno —</option>
+                <option value="">— none —</option>
                 {data.data.documents.linkedin.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
               <label className="btn-ghost shrink-0 cursor-pointer">
-                Subir PDF
+                Upload PDF
                 <input type="file" accept="application/pdf" className="hidden" onChange={(e) => e.target.files?.[0] && upload.mutate(e.target.files[0])} />
               </label>
             </div>
             <ErrorBox error={upload.error} />
           </div>
           <div>
-            <label className="label">Usuario de GitHub</label>
+            <label className="label">GitHub username</label>
             <input className="input" value={inputs.github ?? ""} onChange={(e) => set("github", e.target.value)} />
           </div>
           <div>
-            <label className="label">URL del portafolio</label>
+            <label className="label">Portfolio URL</label>
             <input className="input" value={inputs.portfolio ?? ""} onChange={(e) => set("portfolio", e.target.value)} />
           </div>
           <div>
-            <label className="label">IA</label>
+            <label className="label">AI</label>
             <select className="input" value={inputs.provider ?? ""} onChange={(e) => set("provider", e.target.value)}>
-              <option value="">Según Ajustes (auditoría del perfil)</option>
+              <option value="">As per Settings (profile audit)</option>
               {providers.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </div>
           <div className="flex items-end gap-2">
             <button className="btn-ghost" disabled={preview.isPending} onClick={() => preview.mutate()}>
-              {preview.isPending ? "Leyendo…" : "Vista previa de fuentes"}
+              {preview.isPending ? "Reading…" : "Preview sources"}
             </button>
-            <button className="btn-primary" disabled={audit.isPending} onClick={() => audit.mutate()}>Analizar con IA</button>
+            <button className="btn-primary" disabled={audit.isPending} onClick={() => audit.mutate()}>Analyze with AI</button>
           </div>
           <div className="md:col-span-2"><ErrorBox error={preview.error || audit.error} /></div>
           {preview.data && (
@@ -164,7 +164,7 @@ function AuditTab() {
                 <div key={c.channel} className="rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-800/60">
                   <div className="flex items-center justify-between">
                     <b>{CHANNEL_LABEL[c.channel]}</b>
-                    <span className="muted text-xs">{c.available ? `${c.chars} caracteres` : c.error}</span>
+                    <span className="muted text-xs">{c.available ? `${c.chars} characters` : c.error}</span>
                   </div>
                   {c.available && <p className="mt-1 line-clamp-4 text-xs text-slate-600 dark:text-slate-400">{c.excerpt}</p>}
                   {typeof c.meta.guard === "string" && c.meta.guard !== "clean" && <p className="mt-1 text-xs text-amber-700">⚠ {c.meta.guard}</p>}
@@ -184,7 +184,7 @@ function AuditTab() {
       {!!audits.data?.length && (
         <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
           <div className="card h-fit overflow-hidden !p-0">
-            <h2 className="border-b border-slate-200/80 px-4 py-3 text-sm font-semibold dark:border-slate-800">Historial</h2>
+            <h2 className="border-b border-slate-200/80 px-4 py-3 text-sm font-semibold dark:border-slate-800">History</h2>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {audits.data.map((a) => (
                 <li key={a.id}>
@@ -241,10 +241,10 @@ function AuditView({ id }: { id: number }) {
         {channel && (
           <div className="space-y-4 text-sm">
             <div className="grid gap-4 md:grid-cols-2">
-              <List title="Fortalezas" items={channel.strengths} />
-              <List title="Problemas" items={channel.issues} />
+              <List title="Strengths" items={channel.strengths} />
+              <List title="Issues" items={channel.issues} />
             </div>
-            <h3 className="font-semibold">Mejoras</h3>
+            <h3 className="font-semibold">Improvements</h3>
             {channel.improvements.map((imp, i) => (
               <div key={i} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
                 <div className="flex flex-wrap items-center gap-2">
@@ -261,14 +261,14 @@ function AuditView({ id }: { id: number }) {
 
       {!!r.target_fit.length && (
         <div className="card space-y-3 text-sm">
-          <h3 className="font-semibold">Encaje con tus perfiles de búsqueda</h3>
+          <h3 className="font-semibold">Fit with your search profiles</h3>
           {r.target_fit.map((t) => (
             <div key={t.profile} className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/60">
               <div className="flex justify-between"><b>{t.profile}</b><span>{t.score}/100</span></div>
               <p className="mt-1">{t.advice}</p>
               <div className="mt-2 flex flex-wrap gap-1">
                 {t.matched_keywords.map((k) => <span key={k} className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">{k}</span>)}
-                {t.missing_keywords.map((k) => <span key={k} className="badge bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">falta: {k}</span>)}
+                {t.missing_keywords.map((k) => <span key={k} className="badge bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300">missing: {k}</span>)}
               </div>
             </div>
           ))}
@@ -277,7 +277,7 @@ function AuditView({ id }: { id: number }) {
 
       {!!r.inconsistencies.length && (
         <div className="card space-y-2 text-sm">
-          <h3 className="font-semibold">Incoherencias entre canales</h3>
+          <h3 className="font-semibold">Inconsistencies between channels</h3>
           {r.inconsistencies.map((x, i) => (
             <div key={i} className="border-b border-slate-100 pb-2 last:border-0 dark:border-slate-800">
               <span className="muted">{x.channels.map((c) => CHANNEL_LABEL[c] ?? c).join(" ↔ ")}:</span> {x.detail}
@@ -288,7 +288,7 @@ function AuditView({ id }: { id: number }) {
       )}
 
       <div className="card space-y-4 text-sm">
-        <h3 className="font-semibold">Borradores listos para copiar</h3>
+        <h3 className="font-semibold">Ready-to-copy drafts</h3>
         {Object.entries(r.drafts).map(([k, v]) => (
           <div key={k}>
             <div className="label">{DRAFT_LABEL[k] ?? k}</div>
@@ -299,9 +299,9 @@ function AuditView({ id }: { id: number }) {
 
       {!!r.new_facts.length && (
         <div className="card space-y-3 text-sm">
-          <h3 className="font-semibold">Hechos que tu perfil no recoge</h3>
+          <h3 className="font-semibold">Facts your profile does not capture</h3>
           <p className="muted">
-            Revisa cada uno: si es cierto, se añade al final de su sección en 01-candidate-profile.md (igual que /expand, solo añade). Así /apply podrá usarlo.
+            Review each one: if it is true, it is added at the end of its section in 01-candidate-profile.md (like /expand, add-only). That way /apply can use it.
           </p>
           {r.new_facts.map((f, i) => {
             const done = applied.has(f.line.replace(/^- /, ""));
@@ -315,16 +315,16 @@ function AuditView({ id }: { id: number }) {
                 }} />
                 <span>
                   <span className="muted">{f.section} ·</span> <code className="text-xs">{f.line}</code>
-                  <span className="muted block text-xs">Evidencia: {f.evidence}{done ? " · ya añadido" : ""}</span>
+                  <span className="muted block text-xs">Evidence: {f.evidence}{done ? " · already added" : ""}</span>
                 </span>
               </label>
             );
           })}
           <button className="btn-primary" disabled={!chosen.size || apply.isPending} onClick={() => apply.mutate(r.new_facts.filter((_, i) => chosen.has(i)))}>
-            Añadir {chosen.size} a 01-candidate-profile.md
+            Add {chosen.size} to 01-candidate-profile.md
           </button>
           <ErrorBox error={apply.error} />
-          {apply.data && <p className="text-emerald-700 dark:text-emerald-400">Añadidos: {apply.data.added.length}{apply.data.skipped_existing.length ? ` · ya existían: ${apply.data.skipped_existing.length}` : ""}</p>}
+          {apply.data && <p className="text-emerald-700 dark:text-emerald-400">Added: {apply.data.added.length}{apply.data.skipped_existing.length ? ` · already present: ${apply.data.skipped_existing.length}` : ""}</p>}
         </div>
       )}
     </div>
@@ -354,30 +354,30 @@ function Copyable({ text }: { text: string }) {
           });
         }}
       >
-        {copied ? "Copiado" : "Copiar"}
+        {copied ? "Copied" : "Copy"}
       </button>
     </div>
   );
 }
 
 const TABS = [
-  { id: "perfil", label: "Perfil" },
+  { id: "profile", label: "Profile" },
   { id: "cv", label: "CV" },
   { id: "linkedin", label: "LinkedIn" },
   { id: "github", label: "GitHub" },
-  { id: "portafolio", label: "Portafolio" },
-  { id: "vacantes", label: "Vacantes" },
-  { id: "auditoria", label: "Auditoría" },
+  { id: "portfolio", label: "Portfolio" },
+  { id: "vacancies", label: "Vacancies" },
+  { id: "audit", label: "Audit" },
 ] as const;
 
 export default function ProfilePage() {
   const [params, setParams] = useSearchParams();
-  const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "perfil";
+  const tab = TABS.find((t) => t.id === params.get("tab"))?.id ?? "profile";
   return (
     <div>
       <PageHeader
-        title="Mi perfil"
-        subtitle="Tu perfil es la fuente de verdad: el CV, LinkedIn y tu portafolio se alinean con él, y todos los workflows lo usan."
+        title="My profile"
+        subtitle="Your profile is the source of truth: the CV, LinkedIn and your portfolio are aligned with it, and every workflow uses it."
       />
       <div role="tablist" className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
         {TABS.map((t) => (
@@ -385,7 +385,7 @@ export default function ProfilePage() {
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
-            onClick={() => setParams(t.id === "perfil" ? {} : { tab: t.id })}
+            onClick={() => setParams(t.id === "profile" ? {} : { tab: t.id })}
             className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
               tab === t.id
                 ? "border-indigo-500 text-indigo-700 dark:text-indigo-300"
@@ -397,13 +397,13 @@ export default function ProfilePage() {
         ))}
       </div>
       <div key={tab} className="animate-page-in">
-        {tab === "perfil" && <ProfileEditor />}
+        {tab === "profile" && <ProfileEditor />}
         {tab === "cv" && <CvTab />}
         {tab === "linkedin" && <LinkedInTab />}
         {tab === "github" && <GitHubTab />}
-        {tab === "portafolio" && <PortfolioTab />}
-        {tab === "vacantes" && <VacanciesTab />}
-        {tab === "auditoria" && <AuditTab />}
+        {tab === "portfolio" && <PortfolioTab />}
+        {tab === "vacancies" && <VacanciesTab />}
+        {tab === "audit" && <AuditTab />}
       </div>
     </div>
   );

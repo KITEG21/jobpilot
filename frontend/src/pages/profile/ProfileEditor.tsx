@@ -5,7 +5,7 @@ import { ErrorBox } from "../../components/ui";
 import { api } from "../../lib/api";
 import { EMPTY_PROFILE, when, type Profile, type ProfileResponse } from "./types";
 
-const DRIFT_LABEL: Record<string, string> = { profile_md: "01-candidate-profile.md", claude: "CLAUDE.md", cv: "el CV maestro" };
+const DRIFT_LABEL: Record<string, string> = { profile_md: "01-candidate-profile.md", claude: "CLAUDE.md", cv: "the master CV" };
 
 /** The canonical profile: generate it from the sources, edit it, apply it to the engine. */
 export function ProfileEditor() {
@@ -56,22 +56,22 @@ export function ProfileEditor() {
       <SourcesCard
         hasProfile={st.exists}
         busy={busy}
-        onGenerate={() => (!st.exists || confirm("Se reconstruirá el perfil desde tus fuentes. Lo que editaste se usa como base y se conserva una copia. ¿Continuar?")) && generate.mutate(true)}
+        onGenerate={() => (!st.exists || confirm("The profile will be rebuilt from your sources. What you edited is used as a base and a copy is kept. Continue?")) && generate.mutate(true)}
       />
 
       {!!st.drift.length && (
-        <Banner tone="amber" action={<button className="btn-primary" disabled={busy} onClick={() => generate.mutate(false)}>Incorporar al perfil</button>}>
-          Los agentes añadieron o cambiaron datos en {st.drift.map((d) => DRIFT_LABEL[d] ?? d).join(", ")} desde la última vez. Incorpóralos para que tu perfil siga siendo la fuente de verdad.
+        <Banner tone="amber" action={<button className="btn-primary" disabled={busy} onClick={() => generate.mutate(false)}>Merge into profile</button>}>
+          Agents added or changed data in {st.drift.map((d) => DRIFT_LABEL[d] ?? d).join(", ")} since the last time. Merge it so your profile stays the source of truth.
         </Banner>
       )}
       {st.exists && !dirty && (st.dirty || !st.applied_at) && (
-        <Banner tone="indigo" action={<button className="btn-primary" disabled={busy} onClick={() => apply.mutate()}>Aplicar al motor</button>}>
-          {st.applied_at ? "Hay cambios guardados que aún no están en el motor." : "Tu perfil aún no se ha aplicado al motor."} Al aplicar se regeneran
-          01-candidate-profile.md, la sección de CLAUDE.md y el CV maestro (con copia de seguridad), y se compila el PDF.
+        <Banner tone="indigo" action={<button className="btn-primary" disabled={busy} onClick={() => apply.mutate()}>Apply to the engine</button>}>
+          {st.applied_at ? "There are saved changes that are not in the engine yet." : "Your profile has not been applied to the engine yet."} Applying regenerates
+          01-candidate-profile.md, CLAUDE.md's section and the master CV (with a backup), and compiles the PDF.
         </Banner>
       )}
       {st.applied_at && !st.dirty && !st.drift.length && !dirty && (
-        <p className="muted text-xs">Aplicado al motor el {when(st.applied_at)}. Los workflows (/apply, /redraft…) ya usan esta versión.</p>
+        <p className="muted text-xs">Applied to the engine on {when(st.applied_at)}. Workflows (/apply, /redraft…) already use this version.</p>
       )}
 
       {runId && (
@@ -84,9 +84,9 @@ export function ProfileEditor() {
       {!st.exists && !draft && !busy && (
         <div className="card flex flex-col items-center gap-3 py-10 text-center">
           <p className="max-w-lg text-sm text-slate-600 dark:text-slate-400">
-            Genera tu perfil desde tus fuentes, o empieza uno vacío y rellénalo a mano. Será la fuente de verdad: tu CV, LinkedIn y portafolio se alinean con él.
+            Generate your profile from your sources, or start an empty one and fill it in by hand. It will be the source of truth: your CV, LinkedIn and portfolio are aligned with it.
           </p>
-          <button className="btn-ghost" onClick={() => setDraft(structuredClone(EMPTY_PROFILE))}>Empezar vacío</button>
+          <button className="btn-ghost" onClick={() => setDraft(structuredClone(EMPTY_PROFILE))}>Start empty</button>
         </div>
       )}
 
@@ -94,11 +94,11 @@ export function ProfileEditor() {
 
       {dirty && (
         <div className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-3xl animate-pop-in items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lift backdrop-blur md:left-72 dark:border-slate-700 dark:bg-slate-900/95">
-          <span className="text-sm font-medium">Cambios sin guardar</span>
+          <span className="text-sm font-medium">Unsaved changes</span>
           <div className="flex gap-2">
-            <button className="btn-ghost" onClick={() => setDraft(saved ? structuredClone(saved) : null)}>Descartar</button>
-            <button className="btn-ghost" disabled={save.isPending} onClick={() => save.mutate(draft!)}>Guardar</button>
-            <button className="btn-primary" disabled={busy} onClick={() => apply.mutate()}>Guardar y aplicar</button>
+            <button className="btn-ghost" onClick={() => setDraft(saved ? structuredClone(saved) : null)}>Discard</button>
+            <button className="btn-ghost" disabled={save.isPending} onClick={() => save.mutate(draft!)}>Save</button>
+            <button className="btn-primary" disabled={busy} onClick={() => apply.mutate()}>Save and apply</button>
           </div>
         </div>
       )}
@@ -139,7 +139,7 @@ function SourcesCard({ hasProfile, busy, onGenerate }: { hasProfile: boolean; bu
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/profile/linkedin", { method: "POST", body: form });
-      if (!res.ok) throw new Error((await res.json()).detail ?? "Error al subir");
+      if (!res.ok) throw new Error((await res.json()).detail ?? "Upload failed");
       return (await res.json()) as { path: string };
     },
     onSuccess: (r) => setInputs((prev) => (prev ? { ...prev, linkedin_file: r.path } : prev)),
@@ -147,19 +147,19 @@ function SourcesCard({ hasProfile, busy, onGenerate }: { hasProfile: boolean; bu
   if (!inputs || !data.data) return <ErrorBox error={data.error} />;
   const set = (k: keyof Inputs, v: string) => setInputs({ ...inputs, [k]: v || null });
   const docs = data.data.documents;
-  const summary = [inputs.cv_file && "CV", inputs.linkedin_file && "LinkedIn", inputs.github && "GitHub", inputs.portfolio && "portafolio"].filter(Boolean).join(" · ");
+  const summary = [inputs.cv_file && "CV", inputs.linkedin_file && "LinkedIn", inputs.github && "GitHub", inputs.portfolio && "portfolio"].filter(Boolean).join(" · ");
 
   return (
     <div className="card space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Fuentes</h2>
-          <p className="muted">{summary ? `Se usarán: ${summary}, además de tu perfil actual del motor.` : "Elige de dónde construir tu perfil."}</p>
+          <h2 className="font-semibold">Sources</h2>
+          <p className="muted">{summary ? `Will use: ${summary}, in addition to your current engine profile.` : "Choose where to build your profile from."}</p>
         </div>
         <div className="flex gap-2">
-          <button className="btn-ghost" onClick={() => setOpen(!open)}>{open ? "Ocultar" : "Cambiar fuentes"}</button>
+          <button className="btn-ghost" onClick={() => setOpen(!open)}>{open ? "Hide" : "Change sources"}</button>
           <button className="btn-primary" disabled={busy || saveInputs.isPending} onClick={() => saveInputs.mutateAsync(inputs).then(onGenerate)}>
-            {hasProfile ? "Regenerar desde fuentes" : "Generar mi perfil"}
+            {hasProfile ? "Regenerate from sources" : "Generate my profile"}
           </button>
         </div>
       </div>
@@ -168,30 +168,30 @@ function SourcesCard({ hasProfile, busy, onGenerate }: { hasProfile: boolean; bu
           <div>
             <label className="label">CV (PDF, .tex, .docx)</label>
             <select className="input" value={inputs.cv_file ?? ""} onChange={(e) => set("cv_file", e.target.value)}>
-              <option value="">— ninguno —</option>
+              <option value="">— none —</option>
               {docs.cv.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
           <div>
-            <label className="label">LinkedIn (PDF exportado: Perfil → Más → Guardar como PDF)</label>
+            <label className="label">LinkedIn (exported PDF: Profile → More → Save to PDF)</label>
             <div className="flex gap-2">
               <select className="input" value={inputs.linkedin_file ?? ""} onChange={(e) => set("linkedin_file", e.target.value)}>
-                <option value="">— ninguno —</option>
+                <option value="">— none —</option>
                 {docs.linkedin.map((d) => <option key={d} value={d}>{d}</option>)}
                 {inputs.linkedin_file && !docs.linkedin.includes(inputs.linkedin_file) && <option value={inputs.linkedin_file}>{inputs.linkedin_file}</option>}
               </select>
               <label className="btn-ghost shrink-0 cursor-pointer">
-                Subir
+                Upload
                 <input type="file" accept="application/pdf" className="hidden" onChange={(e) => e.target.files?.[0] && upload.mutate(e.target.files[0])} />
               </label>
             </div>
           </div>
           <div>
-            <label className="label">GitHub (usuario o URL)</label>
+            <label className="label">GitHub (username or URL)</label>
             <input className="input" value={inputs.github ?? ""} onChange={(e) => set("github", e.target.value)} />
           </div>
           <div>
-            <label className="label">Portafolio (URL)</label>
+            <label className="label">Portfolio (URL)</label>
             <input className="input" value={inputs.portfolio ?? ""} onChange={(e) => set("portfolio", e.target.value)} />
           </div>
           <ErrorBox error={upload.error || saveInputs.error} />
@@ -210,151 +210,151 @@ function Editor({ value: p, onChange }: { value: Profile; onChange: (p: Profile)
 
   return (
     <div className="space-y-4">
-      <Card title="Identidad y contacto" open>
+      <Card title="Identity and contact" open>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Text label="Nombre completo" value={id.full_name} onChange={(v) => setId("full_name", v)} />
-          <Text label="Nombre (en el CV)" value={id.first_name} onChange={(v) => setId("first_name", v)} />
-          <Text label="Apellidos (en el CV)" value={id.last_name} onChange={(v) => setId("last_name", v)} />
-          <Text label="Titular del CV" value={id.headline} onChange={(v) => setId("headline", v)} placeholder="Backend Software Engineer" />
-          <Text label="Ubicación" value={id.location} onChange={(v) => setId("location", v)} placeholder="Ciudad, País" />
-          <Text label="Condiciones de ubicación" value={id.location_note} onChange={(v) => setId("location_note", v)} placeholder="remoto; presencial solo en…" />
+          <Text label="Full name" value={id.full_name} onChange={(v) => setId("full_name", v)} />
+          <Text label="First name (on the CV)" value={id.first_name} onChange={(v) => setId("first_name", v)} />
+          <Text label="Last name (on the CV)" value={id.last_name} onChange={(v) => setId("last_name", v)} />
+          <Text label="CV headline" value={id.headline} onChange={(v) => setId("headline", v)} placeholder="Backend Software Engineer" />
+          <Text label="Location" value={id.location} onChange={(v) => setId("location", v)} placeholder="City, Country" />
+          <Text label="Location conditions" value={id.location_note} onChange={(v) => setId("location_note", v)} placeholder="remote; on-site only in…" />
           <Text label="Email" value={id.email} onChange={(v) => setId("email", v)} />
-          <Text label="Teléfono" value={id.phone} onChange={(v) => setId("phone", v)} />
-          <Text label="Idioma del CV" value={id.cv_language} onChange={(v) => setId("cv_language", v)} placeholder="English" />
+          <Text label="Phone" value={id.phone} onChange={(v) => setId("phone", v)} />
+          <Text label="CV language" value={id.cv_language} onChange={(v) => setId("cv_language", v)} placeholder="English" />
           <Text label="LinkedIn" value={id.linkedin} onChange={(v) => setId("linkedin", v)} />
           <Text label="GitHub" value={id.github} onChange={(v) => setId("github", v)} />
-          <Text label="Web / portafolio" value={id.website} onChange={(v) => setId("website", v)} />
+          <Text label="Website / portfolio" value={id.website} onChange={(v) => setId("website", v)} />
         </div>
         <div className="mt-3 grid gap-3 lg:grid-cols-2">
-          <Text label="Situación actual y qué buscas" value={id.status} onChange={(v) => setId("status", v)} />
-          <Text label="Titular de LinkedIn" value={id.linkedin_headline} onChange={(v) => setId("linkedin_headline", v)} />
+          <Text label="Current situation and what you are looking for" value={id.status} onChange={(v) => setId("status", v)} />
+          <Text label="LinkedIn headline" value={id.linkedin_headline} onChange={(v) => setId("linkedin_headline", v)} />
         </div>
       </Card>
 
-      <Card title="Resumen profesional" open>
-        <Area value={p.summary} onChange={(v) => up("summary", v)} rows={4} placeholder="2-4 frases: quién eres, en qué destacas, logros clave." />
+      <Card title="Professional summary" open>
+        <Area value={p.summary} onChange={(v) => up("summary", v)} rows={4} placeholder="2-4 sentences: who you are, what you excel at, key achievements." />
       </Card>
 
-      <Card title="Experiencia" count={p.experience.length} open>
+      <Card title="Experience" count={p.experience.length} open>
         <ListEditor
           items={p.experience}
           onChange={(v) => up("experience", v)}
           blank={{ title: "", company: "", location: "", start: "", end: "Present", note: "", bullets: [] }}
-          addLabel="Añadir experiencia"
-          head={(e) => `${e.title || "Puesto"} · ${e.company || "Empresa"}`}
+          addLabel="Add experience"
+          head={(e) => `${e.title || "Role"} · ${e.company || "Company"}`}
           render={(e, set) => (
             <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <Text label="Puesto" value={e.title} onChange={(v) => set({ ...e, title: v })} />
-                <Text label="Empresa" value={e.company} onChange={(v) => set({ ...e, company: v })} />
-                <Text label="Ubicación" value={e.location} onChange={(v) => set({ ...e, location: v })} />
-                <Text label="Inicio" value={e.start} onChange={(v) => set({ ...e, start: v })} placeholder="Oct 2026" />
-                <Text label="Fin" value={e.end} onChange={(v) => set({ ...e, end: v })} placeholder="Present" />
-                <Text label="Nota" value={e.note} onChange={(v) => set({ ...e, note: v })} placeholder="Part-time" />
+                <Text label="Role" value={e.title} onChange={(v) => set({ ...e, title: v })} />
+                <Text label="Company" value={e.company} onChange={(v) => set({ ...e, company: v })} />
+                <Text label="Location" value={e.location} onChange={(v) => set({ ...e, location: v })} />
+                <Text label="Start" value={e.start} onChange={(v) => set({ ...e, start: v })} placeholder="Oct 2026" />
+                <Text label="End" value={e.end} onChange={(v) => set({ ...e, end: v })} placeholder="Present" />
+                <Text label="Note" value={e.note} onChange={(v) => set({ ...e, note: v })} placeholder="Part-time" />
               </div>
-              <Lines label="Logros (uno por línea)" value={e.bullets} onChange={(v) => set({ ...e, bullets: v })} rows={5} />
+              <Lines label="Achievements (one per line)" value={e.bullets} onChange={(v) => set({ ...e, bullets: v })} rows={5} />
             </>
           )}
         />
       </Card>
 
-      <Card title="Proyectos" count={p.projects.length}>
+      <Card title="Projects" count={p.projects.length}>
         <ListEditor
           items={p.projects}
           onChange={(v) => up("projects", v)}
           blank={{ name: "", stack: "", description: "", url: "" }}
-          addLabel="Añadir proyecto"
-          head={(x) => x.name || "Proyecto"}
+          addLabel="Add project"
+          head={(x) => x.name || "Project"}
           render={(x, set) => (
             <div className="grid gap-3 sm:grid-cols-3">
-              <Text label="Nombre" value={x.name} onChange={(v) => set({ ...x, name: v })} />
+              <Text label="Name" value={x.name} onChange={(v) => set({ ...x, name: v })} />
               <Text label="Stack" value={x.stack} onChange={(v) => set({ ...x, stack: v })} />
               <Text label="URL" value={x.url} onChange={(v) => set({ ...x, url: v })} />
-              <div className="sm:col-span-3"><Area label="Descripción" value={x.description} onChange={(v) => set({ ...x, description: v })} rows={2} /></div>
+              <div className="sm:col-span-3"><Area label="Description" value={x.description} onChange={(v) => set({ ...x, description: v })} rows={2} /></div>
             </div>
           )}
         />
       </Card>
 
-      <Card title="Competencias" count={p.competencies.length}>
+      <Card title="Skills" count={p.competencies.length}>
         <ListEditor
           items={p.competencies}
           onChange={(v) => up("competencies", v)}
           blank={{ category: "", items: "" }}
-          addLabel="Añadir categoría"
-          head={(c) => c.category || "Categoría"}
+          addLabel="Add category"
+          head={(c) => c.category || "Category"}
           render={(c, set) => (
             <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
-              <Text label="Categoría" value={c.category} onChange={(v) => set({ ...c, category: v })} />
-              <Text label="Habilidades (separadas por comas)" value={c.items} onChange={(v) => set({ ...c, items: v })} />
+              <Text label="Category" value={c.category} onChange={(v) => set({ ...c, category: v })} />
+              <Text label="Skills (comma-separated)" value={c.items} onChange={(v) => set({ ...c, items: v })} />
             </div>
           )}
         />
       </Card>
 
-      <Card title="Formación" count={p.education.length}>
+      <Card title="Education" count={p.education.length}>
         <ListEditor
           items={p.education}
           onChange={(v) => up("education", v)}
           blank={{ degree: "", institution: "", location: "", start: "", end: "", details: "" }}
-          addLabel="Añadir formación"
-          head={(e) => `${e.degree || "Título"} · ${e.institution || "Institución"}`}
+          addLabel="Add education"
+          head={(e) => `${e.degree || "Degree"} · ${e.institution || "Institution"}`}
           render={(e, set) => (
             <div className="grid gap-3 sm:grid-cols-3">
-              <Text label="Título" value={e.degree} onChange={(v) => set({ ...e, degree: v })} />
-              <Text label="Institución" value={e.institution} onChange={(v) => set({ ...e, institution: v })} />
-              <Text label="Ubicación" value={e.location} onChange={(v) => set({ ...e, location: v })} />
-              <Text label="Inicio" value={e.start} onChange={(v) => set({ ...e, start: v })} />
-              <Text label="Fin" value={e.end} onChange={(v) => set({ ...e, end: v })} />
-              <Text label="Detalles" value={e.details} onChange={(v) => set({ ...e, details: v })} />
+              <Text label="Degree" value={e.degree} onChange={(v) => set({ ...e, degree: v })} />
+              <Text label="Institution" value={e.institution} onChange={(v) => set({ ...e, institution: v })} />
+              <Text label="Location" value={e.location} onChange={(v) => set({ ...e, location: v })} />
+              <Text label="Start" value={e.start} onChange={(v) => set({ ...e, start: v })} />
+              <Text label="End" value={e.end} onChange={(v) => set({ ...e, end: v })} />
+              <Text label="Details" value={e.details} onChange={(v) => set({ ...e, details: v })} />
             </div>
           )}
         />
       </Card>
 
-      <Card title="Idiomas" count={p.languages.length}>
+      <Card title="Languages" count={p.languages.length}>
         <ListEditor
           items={p.languages}
           onChange={(v) => up("languages", v)}
           blank={{ language: "", level: "", notes: "" }}
-          addLabel="Añadir idioma"
-          head={(l) => `${l.language || "Idioma"} · ${l.level || "nivel"}`}
+          addLabel="Add language"
+          head={(l) => `${l.language || "Language"} · ${l.level || "level"}`}
           render={(l, set) => (
             <div className="grid gap-3 sm:grid-cols-3">
-              <Text label="Idioma" value={l.language} onChange={(v) => set({ ...l, language: v })} />
-              <Text label="Nivel" value={l.level} onChange={(v) => set({ ...l, level: v })} placeholder="Native, C1…" />
-              <Text label="Notas" value={l.notes} onChange={(v) => set({ ...l, notes: v })} />
+              <Text label="Language" value={l.language} onChange={(v) => set({ ...l, language: v })} />
+              <Text label="Level" value={l.level} onChange={(v) => set({ ...l, level: v })} placeholder="Native, C1…" />
+              <Text label="Notes" value={l.notes} onChange={(v) => set({ ...l, notes: v })} />
             </div>
           )}
         />
       </Card>
 
-      <Card title="Certificaciones, publicaciones y premios">
+      <Card title="Certifications, publications and awards">
         <div className="grid gap-3 lg:grid-cols-3">
-          <Lines label="Certificaciones (una por línea)" value={p.certifications} onChange={(v) => up("certifications", v)} />
-          <Lines label="Publicaciones" value={p.publications} onChange={(v) => up("publications", v)} />
-          <Lines label="Premios" value={p.awards} onChange={(v) => up("awards", v)} />
+          <Lines label="Certifications (one per line)" value={p.certifications} onChange={(v) => up("certifications", v)} />
+          <Lines label="Publications" value={p.publications} onChange={(v) => up("publications", v)} />
+          <Lines label="Awards" value={p.awards} onChange={(v) => up("awards", v)} />
         </div>
-        <div className="mt-3"><Text label="Referencias" value={p.references} onChange={(v) => up("references", v)} /></div>
+        <div className="mt-3"><Text label="References" value={p.references} onChange={(v) => up("references", v)} /></div>
       </Card>
 
-      <Card title="Preferencias, condiciones y otros datos" count={p.sections.length}>
+      <Card title="Preferences, conditions and other data" count={p.sections.length}>
         <p className="muted mb-3 text-xs">
-          Todo lo que no encaja arriba: condiciones de búsqueda, salario, disponibilidad, datos para formularios, deal-breakers… Los agentes lo leen al evaluar ofertas y rellenar formularios.
+          Everything that does not fit above: search conditions, salary, availability, data for forms, deal-breakers… Agents read it when evaluating postings and filling in forms.
         </p>
         <ListEditor
           items={p.sections}
           onChange={(v) => up("sections", v)}
           blank={{ title: "", body: "", in_claude_md: false }}
-          addLabel="Añadir sección"
-          head={(s) => s.title || "Sección"}
+          addLabel="Add section"
+          head={(s) => s.title || "Section"}
           render={(s, set) => (
             <>
-              <Text label="Título" value={s.title} onChange={(v) => set({ ...s, title: v })} />
-              <Area label="Contenido (Markdown)" value={s.body} onChange={(v) => set({ ...s, body: v })} rows={6} />
+              <Text label="Title" value={s.title} onChange={(v) => set({ ...s, title: v })} />
+              <Area label="Content (Markdown)" value={s.body} onChange={(v) => set({ ...s, body: v })} rows={6} />
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={s.in_claude_md} onChange={(e) => set({ ...s, in_claude_md: e.target.checked })} />
-                También en CLAUDE.md (lo leen todos los workflows: preferencias, deal-breakers, sectores objetivo)
+                Also in CLAUDE.md (read by every workflow: preferences, deal-breakers, target sectors)
               </label>
             </>
           )}
@@ -443,9 +443,9 @@ function ListEditor<T>({ items, onChange, blank, addLabel, head, render }: {
           <div className="flex items-center justify-between gap-2">
             <span className="truncate text-sm font-medium text-slate-600 dark:text-slate-300">{head(item)}</span>
             <div className="flex shrink-0 gap-1">
-              <button type="button" className="btn-ghost !h-7 !px-2" title="Subir" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-              <button type="button" className="btn-ghost !h-7 !px-2" title="Bajar" disabled={i === items.length - 1} onClick={() => move(i, 1)}>↓</button>
-              <button type="button" className="btn-ghost !h-7 !px-2 hover:!text-red-600" title="Quitar" onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
+              <button type="button" className="btn-ghost !h-7 !px-2" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button type="button" className="btn-ghost !h-7 !px-2" title="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}>↓</button>
+              <button type="button" className="btn-ghost !h-7 !px-2 hover:!text-red-600" title="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
             </div>
           </div>
           {render(item, (x) => set(i, x))}

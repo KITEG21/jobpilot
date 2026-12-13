@@ -27,13 +27,13 @@ export interface Message {
 }
 interface ChatState { messages: Message[]; spec: CvSpec; preferences: string[]; suggestions: string[]; can_undo: boolean }
 
-const STYLES: [string, string][] = [["banking", "Banking (moderno)"], ["classic", "Clásico"], ["casual", "Casual"], ["oldstyle", "Tradicional"], ["fancy", "Llamativo"]];
-const COLORS: [string, string][] = [["blue", "Azul"], ["black", "Negro"], ["grey", "Gris"], ["green", "Verde"], ["orange", "Naranja"], ["red", "Rojo"], ["purple", "Morado"]];
+const STYLES: [string, string][] = [["banking", "Banking (modern)"], ["classic", "Classic"], ["casual", "Casual"], ["oldstyle", "Traditional"], ["fancy", "Fancy"]];
+const COLORS: [string, string][] = [["blue", "Blue"], ["black", "Black"], ["grey", "Grey"], ["green", "Green"], ["orange", "Orange"], ["red", "Red"], ["purple", "Purple"]];
 const STARTERS = [
-  "Quiero que el currículum solo tenga una página",
-  "Hazlo más sobrio y clásico",
-  "Prioriza mi experiencia en backend",
-  "Acorta las viñetas sin perder las cifras",
+  "I want the resume to be only one page",
+  "Make it more sober and classic",
+  "Prioritize my backend experience",
+  "Shorten the bullets without losing the figures",
 ];
 
 /** Chat to shape the master CV, with a quick design bar for the common switches. */
@@ -71,27 +71,27 @@ export function CvStudio({ onRendered }: { onRendered: () => void }) {
   return (
     <div className="card flex h-full min-h-[34rem] flex-col gap-3 !p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Diseña tu CV conversando</h2>
+        <h2 className="font-semibold">Design your CV by chatting</h2>
         <div className="flex gap-1.5">
-          <button className="btn-ghost !h-8 text-xs" disabled={busy || !st.can_undo} onClick={() => undo.mutate()}>Deshacer</button>
-          <button className="btn-ghost !h-8 text-xs" disabled={busy} onClick={() => reset.mutate()} title="Vuelve al diseño por defecto">Restablecer</button>
+          <button className="btn-ghost !h-8 text-xs" disabled={busy || !st.can_undo} onClick={() => undo.mutate()}>Undo</button>
+          <button className="btn-ghost !h-8 text-xs" disabled={busy} onClick={() => reset.mutate()} title="Back to the default design">Reset</button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Select label="Páginas" value={String(spec.max_pages ?? "")} disabled={busy}
-          options={[["", "Sin límite"], ["1", "1 página"], ["2", "2 páginas"]]}
+        <Select label="Pages" value={String(spec.max_pages ?? "")} disabled={busy}
+          options={[["", "No limit"], ["1", "1 page"], ["2", "2 pages"]]}
           onChange={(v) => setSpec({ max_pages: v ? Number(v) : null })} />
-        <Select label="Estilo" value={spec.style} disabled={busy} options={STYLES} onChange={(v) => setSpec({ style: v })} />
+        <Select label="Style" value={spec.style} disabled={busy} options={STYLES} onChange={(v) => setSpec({ style: v })} />
         <Select label="Color" value={spec.color} disabled={busy} options={COLORS} onChange={(v) => setSpec({ color: v })} />
-        <Select label="Letra" value={String(spec.font_size)} disabled={busy} options={[["10", "10 pt"], ["11", "11 pt"], ["12", "12 pt"]]}
+        <Select label="Font size" value={String(spec.font_size)} disabled={busy} options={[["10", "10 pt"], ["11", "11 pt"], ["12", "12 pt"]]}
           onChange={(v) => setSpec({ font_size: Number(v) })} />
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto rounded-xl bg-slate-50 p-3 dark:bg-slate-900/40" style={{ maxHeight: "28rem" }}>
         {!st.messages.length && !pending && (
           <div className="muted text-sm">
-            <p>Dime cómo quieres tu CV y lo regenero desde tu perfil. Por ejemplo:</p>
+            <p>Tell me how you want your CV and I will regenerate it from your profile. For example:</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {STARTERS.map((s) => <Chip key={s} text={s} disabled={busy} onClick={() => submit(s)} />)}
             </div>
@@ -121,7 +121,7 @@ export function CvStudio({ onRendered }: { onRendered: () => void }) {
         <textarea
           className="input min-h-11 flex-1 resize-none"
           rows={2}
-          placeholder="Ej.: «Quiero que tenga una sola página» o «pon los proyectos antes de la formación»"
+          placeholder={'E.g. "I want it to be a single page" or "put the projects before education"'}
           value={text}
           disabled={busy}
           onChange={(e) => setText(e.target.value)}
@@ -132,12 +132,12 @@ export function CvStudio({ onRendered }: { onRendered: () => void }) {
             }
           }}
         />
-        <button className="btn-primary self-end" disabled={busy || !text.trim()}>Enviar</button>
+        <button className="btn-primary self-end" disabled={busy || !text.trim()}>Send</button>
       </form>
       <ErrorBox error={send.error || undo.error || reset.error || design.error} />
       {!!st.preferences.length && (
         <p className="muted text-xs">
-          Preferencias que también siguen /apply y /redraft (CLAUDE.md): {st.preferences.join(" · ")}
+          Preferences that /apply and /redraft also follow (CLAUDE.md): {st.preferences.join(" · ")}
         </p>
       )}
     </div>
@@ -153,13 +153,13 @@ export function Bubble({ m }: { m: Message }) {
       <p className="whitespace-pre-wrap">{m.text}</p>
       {!!m.changes?.length && <ul className="list-disc pl-5 text-xs text-slate-600 dark:text-slate-400">{m.changes.map((c, i) => <li key={i}>{c}</li>)}</ul>}
       {!!m.fit?.length && (
-        <p className="text-xs text-slate-600 dark:text-slate-400">Ajuste automático para el límite de páginas: {m.fit.join(" · ")}</p>
+        <p className="text-xs text-slate-600 dark:text-slate-400">Automatic fit for the page limit: {m.fit.join(" · ")}</p>
       )}
       <Warnings items={m.warnings} />
       <div className="flex flex-wrap gap-1.5">
-        {m.pages != null && <span className="badge bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{m.pages} {m.pages === 1 ? "página" : "páginas"}</span>}
-        {!!m.layout?.length && <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300" title={m.layout.join("\n")}>{m.layout.length} avisos de maquetación</span>}
-        {m.undone && <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800">deshecho</span>}
+        {m.pages != null && <span className="badge bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">{m.pages} {m.pages === 1 ? "page" : "pages"}</span>}
+        {!!m.layout?.length && <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300" title={m.layout.join("\n")}>{m.layout.length} layout warnings</span>}
+        {m.undone && <span className="badge bg-slate-100 text-slate-500 dark:bg-slate-800">undone</span>}
       </div>
     </div>
   );

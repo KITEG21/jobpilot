@@ -19,7 +19,7 @@ export const PRIORITY_STYLE: Record<string, string> = {
   medium: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
   low: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
 };
-const PRIORITY_LABEL: Record<string, string> = { high: "Alta", medium: "Media", low: "Baja" };
+const PRIORITY_LABEL: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
 
 export function PriorityBadge({ priority }: { priority: Priority }) {
   return <span className={`badge ${PRIORITY_STYLE[priority]}`}>{PRIORITY_LABEL[priority]}</span>;
@@ -63,15 +63,15 @@ export function BigScore({ score, max = 100, caption }: { score: number; max?: n
   );
 }
 
-export function KeywordChips({ match, label = "en tu CV" }: { match: KeywordMatch; label?: string }) {
+export function KeywordChips({ match, label = "in your CV" }: { match: KeywordMatch; label?: string }) {
   if (!match.total) return null;
   return (
     <div>
-      <div className="label">Palabras clave {label}: {match.matched}/{match.total}{match.score != null && ` (${match.score}%)`}</div>
+      <div className="label">Keywords {label}: {match.matched}/{match.total}{match.score != null && ` (${match.score}%)`}</div>
       <div className="flex flex-wrap gap-1">
         {match.rows.map((r) => (
           <span key={r.term} className={`badge ${r.count ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" : "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300"}`}>
-            {r.count ? `${r.term} ×${r.count}` : `falta: ${r.term}`}
+            {r.count ? `${r.term} ×${r.count}` : `missing: ${r.term}`}
           </span>
         ))}
       </div>
@@ -79,7 +79,7 @@ export function KeywordChips({ match, label = "en tu CV" }: { match: KeywordMatc
   );
 }
 
-export function Warnings({ items, title = "Revisa antes de usarlo: puede no estar en tus fuentes" }: { items?: string[]; title?: string }) {
+export function Warnings({ items, title = "Check before using: may not be in your sources" }: { items?: string[]; title?: string }) {
   if (!items?.length) return null;
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
@@ -89,7 +89,7 @@ export function Warnings({ items, title = "Revisa antes de usarlo: puede no esta
   );
 }
 
-export function CopyButton({ text, label = "Copiar" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -104,7 +104,7 @@ export function CopyButton({ text, label = "Copiar" }: { text: string; label?: s
         }
       }}
     >
-      {copied ? "✓ Copiado" : label}
+      {copied ? "✓ Copied" : label}
     </button>
   );
 }

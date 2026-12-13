@@ -6,10 +6,10 @@ import { BigScore, Meter, PRIORITY_STYLE, when } from "./kit";
 import type { LinkedInAnswers, LinkedInCard } from "./types";
 
 const SECTION: Record<string, string> = {
-  headline: "Titular", about: "Acerca de", experience: "Experiencia", skills: "Aptitudes", featured: "Destacado",
-  visuals: "Foto y banner", credibility: "Credibilidad",
+  headline: "Headline", about: "About", experience: "Experience", skills: "Skills", featured: "Featured",
+  visuals: "Photo and banner", credibility: "Credibility",
 };
-const SEVERITY: Record<string, string> = { high: "Alta", medium: "Media", low: "Baja" };
+const SEVERITY: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
 
 /** Deterministic scorecard of the LinkedIn export (no AI): the "before", and the "after" once a plan exists. */
 export function LinkedInScorecard() {
@@ -27,33 +27,33 @@ export function LinkedInScorecard() {
     <div className="card space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
-          <h2 className="font-semibold">Diagnóstico por secciones</h2>
+          <h2 className="font-semibold">Section-by-section diagnosis</h2>
           <p className="muted mt-1">
-            Reglas fijas sobre tu PDF exportado ({c.source}), con pesos para búsqueda de empleo: la experiencia pesa más. Las secciones que
-            el PDF no muestra solo se puntúan con tus respuestas de abajo; si no respondes, quedan fuera, no cuentan como cero.
+            Fixed rules over your exported PDF ({c.source}), weighted for a job search: experience weighs the most. Sections the PDF does
+            not show are only scored from your answers below; if you do not answer, they are left out, not counted as zero.
           </p>
         </div>
         <div className="text-right">
-          <BigScore score={c.score.overall} caption={c.projected ? `con los cambios: ${c.projected.overall}` : "puntuación actual"} />
-          {previous && <p className="muted text-xs">Exportación anterior: {previous.overall} ({when(previous.date)})</p>}
+          <BigScore score={c.score.overall} caption={c.projected ? `with the changes: ${c.projected.overall}` : "current score"} />
+          {previous && <p className="muted text-xs">Previous export: {previous.overall} ({when(previous.date)})</p>}
         </div>
       </div>
 
       <div className="grid gap-x-8 gap-y-3 md:grid-cols-2">
         {c.score.scorecard.map((s) => (
-          <Meter key={s.section} label={<>{SECTION[s.section] ?? s.section} <span className="muted text-xs">· peso {s.weight}</span></>} score={s.score} after={after[s.section]} />
+          <Meter key={s.section} label={<>{SECTION[s.section] ?? s.section} <span className="muted text-xs">· weight {s.weight}</span></>} score={s.score} after={after[s.section]} />
         ))}
       </div>
       {!!c.score.not_assessed.length && (
-        <p className="muted text-xs">Sin evaluar (faltan datos): {c.score.not_assessed.map((s) => SECTION[s] ?? s).join(", ")}</p>
+        <p className="muted text-xs">Not assessed (missing data): {c.score.not_assessed.map((s) => SECTION[s] ?? s).join(", ")}</p>
       )}
       {!c.score.keywords.length && (
-        <p className="text-xs text-amber-700 dark:text-amber-400">Sin términos objetivo: añade palabras clave de título a tus perfiles de búsqueda para comprobar titular, «Acerca de» y aptitudes.</p>
+        <p className="text-xs text-amber-700 dark:text-amber-400">No target terms: add title keywords to your search profiles to check the headline, "About" and skills.</p>
       )}
 
       {!!c.score.fixes.length && (
         <div className="space-y-2 text-sm">
-          <h3 className="font-semibold">Arreglos por prioridad</h3>
+          <h3 className="font-semibold">Fixes by priority</h3>
           {fixes.map((f) => (
             <div key={f.id} className="rounded-xl border border-slate-200 p-2.5 dark:border-slate-800">
               <div className="flex flex-wrap items-center gap-2">
@@ -61,13 +61,13 @@ export function LinkedInScorecard() {
                 <span className="muted text-xs">{SECTION[f.section]}</span>
                 <b className="font-medium">{f.problem}</b>
               </div>
-              <p className="muted mt-1 text-xs">Evidencia: {f.evidence}</p>
+              <p className="muted mt-1 text-xs">Evidence: {f.evidence}</p>
               <p className="mt-0.5 text-emerald-700 dark:text-emerald-400">→ {f.fix}</p>
             </div>
           ))}
           {c.score.fixes.length > 6 && (
             <button className="btn-ghost !h-8 text-xs" onClick={() => setShowAll(!showAll)}>
-              {showAll ? "Ver menos" : `Ver los ${c.score.fixes.length}`}
+              {showAll ? "Show less" : `Show all ${c.score.fixes.length}`}
             </button>
           )}
         </div>
@@ -88,8 +88,8 @@ function Questionnaire({ answers, onSaved }: { answers: LinkedInAnswers; onSaved
       <span className="label">{label}</span>
       <select className="input" value={a[k] == null ? "" : String(a[k])}
         onChange={(e) => setA({ ...a, [k]: e.target.value === "" ? null : e.target.value === "true" })}>
-        <option value="">— sin responder —</option>
-        <option value="true">Sí</option>
+        <option value="">— unanswered —</option>
+        <option value="true">Yes</option>
         <option value="false">No</option>
       </select>
     </label>
@@ -104,17 +104,17 @@ function Questionnaire({ answers, onSaved }: { answers: LinkedInAnswers; onSaved
   const banner = a.banner_custom as Tri;
   return (
     <details className="rounded-xl bg-slate-100 p-3 dark:bg-slate-800/60">
-      <summary className="cursor-pointer text-sm font-medium">Lo que el PDF no muestra (míralo en tu perfil, en el móvil)</summary>
+      <summary className="cursor-pointer text-sm font-medium">What the PDF does not show (check it on your profile, on mobile)</summary>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {tri("photo", "¿Foto de perfil reciente, solo tú?")}
-        {tri("banner_custom", "¿Banner propio (no el de por defecto)?")}
-        {banner && tri("banner_states_value", "¿El banner dice qué haces?")}
-        {num("featured_count", "Elementos en «Destacado»")}
-        {!!a.featured_count && tri("featured_has_project", "¿Alguno es un proyecto o caso?")}
-        {num("recommendations", "Recomendaciones recibidas")}
-        {!!a.recommendations && tri("recent_specific_recommendation", "¿Alguna reciente y concreta?")}
+        {tri("photo", "Recent profile photo, just you?")}
+        {tri("banner_custom", "Custom banner (not the default)?")}
+        {banner && tri("banner_states_value", "Does the banner say what you do?")}
+        {num("featured_count", "Items in \"Featured\"")}
+        {!!a.featured_count && tri("featured_has_project", "Is any of them a project or case study?")}
+        {num("recommendations", "Recommendations received")}
+        {!!a.recommendations && tri("recent_specific_recommendation", "Any recent and specific one?")}
       </div>
-      <button className="btn-primary mt-3" disabled={save.isPending} onClick={() => save.mutate()}>Guardar y recalcular</button>
+      <button className="btn-primary mt-3" disabled={save.isPending} onClick={() => save.mutate()}>Save and recalculate</button>
       <ErrorBox error={save.error} />
     </details>
   );

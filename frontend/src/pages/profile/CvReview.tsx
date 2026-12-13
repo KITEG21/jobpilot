@@ -11,8 +11,8 @@ const STATUS_STYLE: Record<AtsCheck["status"], string> = {
   warn: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
   fail: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300",
 };
-const MISSING: Record<string, string> = { action: "verbo de acción", technical: "qué técnico", scale: "escala/impacto", technology: "tecnología" };
-const WHERE: Record<string, string> = { summary: "Resumen", skills: "Habilidades", experience: "Experiencia", projects: "Proyectos" };
+const MISSING: Record<string, string> = { action: "action verb", technical: "technical what", scale: "scale/impact", technology: "technology" };
+const WHERE: Record<string, string> = { summary: "Summary", skills: "Skills", experience: "Experience", projects: "Projects" };
 
 export function CvReviewPanel() {
   const { data, run } = useSaved<CvReviewRecord>("/optimizer/cv", "cv");
@@ -27,15 +27,15 @@ export function CvReviewPanel() {
     <div className="space-y-4">
       <div className="card flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
-          <h2 className="font-semibold">Análisis técnico y ATS</h2>
+          <h2 className="font-semibold">Technical and ATS analysis</h2>
           <p className="muted mt-1">
-            Comprueba lo que un ATS puede leer de tu CV y qué palabras clave de tus perfiles de búsqueda encuentra, y lo revisa como un
-            reclutador técnico: habilidades por categoría, viñetas con la fórmula verbo + qué técnico + escala + tecnología, y proyectos.
-            {data && ` Último análisis: ${when(data.created_at)} (${data.model}).`}
+            Checks what an ATS can read from your CV and which keywords from your search profiles it finds, and reviews it like a
+            technical recruiter: skills by category, bullets with the formula verb + technical what + scale + technology, and projects.
+            {data && ` Last analysis: ${when(data.created_at)} (${data.model}).`}
           </p>
         </div>
         <button className="btn-primary" disabled={run.isPending} onClick={() => run.mutate({})}>
-          {run.isPending ? "Analizando…" : data ? "Volver a analizar" : "Analizar CV"}
+          {run.isPending ? "Analyzing…" : data ? "Analyze again" : "Analyze CV"}
         </button>
       </div>
       <ErrorBox error={run.error} />
@@ -44,10 +44,10 @@ export function CvReviewPanel() {
         <>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
             <div className="card space-y-4">
-              <BigScore score={data.ats.overall} caption="compatibilidad ATS" />
-              <Meter label="Formato y estructura" score={data.ats.format_score} />
-              {data.ats.keywords.score != null && <Meter label="Palabras clave objetivo" score={data.ats.keywords.score} />}
-              <p className="muted text-xs">Analizado: {data.ats.source}</p>
+              <BigScore score={data.ats.overall} caption="ATS compatibility" />
+              <Meter label="Format and structure" score={data.ats.format_score} />
+              {data.ats.keywords.score != null && <Meter label="Target keywords" score={data.ats.keywords.score} />}
+              <p className="muted text-xs">Analyzed: {data.ats.source}</p>
             </div>
             <div className="card space-y-3">
               <ul className="space-y-1.5 text-sm">
@@ -63,14 +63,14 @@ export function CvReviewPanel() {
           </div>
 
           <div className="card space-y-2 text-sm">
-            <h3 className="font-semibold">Veredicto</h3>
+            <h3 className="font-semibold">Verdict</h3>
             <p>{r.summary}</p>
-            {!!r.section_order.length && <p className="muted">Orden recomendado: {r.section_order.join(" → ")}</p>}
+            {!!r.section_order.length && <p className="muted">Recommended order: {r.section_order.join(" → ")}</p>}
           </div>
 
           {!!r.ats_fixes.length && (
             <div className="card space-y-2 text-sm">
-              <h3 className="font-semibold">Arreglos para ATS</h3>
+              <h3 className="font-semibold">ATS fixes</h3>
               {r.ats_fixes.map((f, i) => (
                 <div key={i} className="flex gap-2 border-b border-slate-100 pb-2 last:border-0 dark:border-slate-800">
                   <PriorityBadge priority={f.priority} />
@@ -82,10 +82,10 @@ export function CvReviewPanel() {
 
           {!!r.bullet_rewrites.length && (
             <div className="space-y-3">
-              <h3 className="section-title">Viñetas reescritas</h3>
+              <h3 className="section-title">Rewritten bullets</h3>
               <p className="muted -mt-2">
-                Edita el texto si hace falta, rellena los marcadores [..] con datos reales o quítalos, y aplícalo a tu perfil. Después, «Regenerar
-                desde el perfil» actualiza el PDF.
+                Edit the text if needed, fill in the [..] placeholders with real data or remove them, and apply it to your profile. Then "Regenerate
+                from profile" updates the PDF.
               </p>
               {r.bullet_rewrites.map((b, i) => <BulletCard key={`${data.created_at}-${i}`} bullet={b} warnings={data.warnings.bullets[String(i)]} />)}
             </div>
@@ -94,9 +94,9 @@ export function CvReviewPanel() {
           {!!r.skills.length && (
             <div className="card space-y-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">Habilidades reorganizadas por categoría</h3>
+                <h3 className="font-semibold">Skills reorganized by category</h3>
                 <button className="btn-ghost" disabled={skills.isPending || skills.isSuccess} onClick={() => skills.mutate(r.skills)}>
-                  {skills.isSuccess ? "✓ Aplicado al perfil" : "Aplicar al perfil"}
+                  {skills.isSuccess ? "✓ Applied to profile" : "Apply to profile"}
                 </button>
               </div>
               <Warnings items={data.warnings.skills} />
@@ -107,7 +107,7 @@ export function CvReviewPanel() {
 
           {!!r.keyword_placements.length && (
             <div className="card space-y-2 text-sm">
-              <h3 className="font-semibold">Dónde colocar las palabras clave</h3>
+              <h3 className="font-semibold">Where to place the keywords</h3>
               {r.keyword_placements.map((k, i) => (
                 <div key={i} className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-2 last:border-0 dark:border-slate-800">
                   <span><span className="badge bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">{k.keyword}</span> <span className="muted">{WHERE[k.where] ?? k.where}:</span> {k.suggestion}</span>
@@ -120,19 +120,19 @@ export function CvReviewPanel() {
           <div className="grid gap-4 lg:grid-cols-2">
             {!!r.projects.length && (
               <div className="card space-y-3 text-sm">
-                <h3 className="font-semibold">Proyectos para destacar</h3>
+                <h3 className="font-semibold">Projects to feature</h3>
                 {r.projects.map((p) => (
                   <div key={p.name}>
                     <p className="muted mb-1"><b className="text-slate-800 dark:text-slate-200">{p.name}</b> · {p.why}</p>
-                    <TextBlock label="Entrada para el CV" text={p.entry} copy />
+                    <TextBlock label="CV entry" text={p.entry} copy />
                   </div>
                 ))}
               </div>
             )}
             {!!r.gaps.length && (
               <div className="card space-y-2 text-sm">
-                <h3 className="font-semibold">Carencias técnicas</h3>
-                <p className="muted">Términos que buscan tus objetivos y tus fuentes no respaldan: no se añaden al CV.</p>
+                <h3 className="font-semibold">Technical gaps</h3>
+                <p className="muted">Terms your targets look for that your sources do not back up: they are not added to the CV.</p>
                 {r.gaps.map((g) => <p key={g.skill}><b>{g.skill}</b> → {g.how_to_address}</p>)}
               </div>
             )}
@@ -155,18 +155,18 @@ function BulletCard({ bullet, warnings }: { bullet: BulletRewrite; warnings?: st
     <div className={`card space-y-2 text-sm ${apply.isSuccess ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
         <b>{bullet.role}</b>
-        {bullet.missing.map((m) => <span key={m} className="badge bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">le faltaba: {MISSING[m] ?? m}</span>)}
+        {bullet.missing.map((m) => <span key={m} className="badge bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">was missing: {MISSING[m] ?? m}</span>)}
       </div>
-      <TextBlock label="Ahora" text={bullet.current} muted />
+      <TextBlock label="Now" text={bullet.current} muted />
       <textarea className="input min-h-20" value={text} onChange={(e) => setText(e.target.value)} />
       <Warnings items={warnings} />
       <div className="flex flex-wrap items-center gap-2">
         <CopyButton text={text} />
         <button className="btn-primary !h-7 !px-2.5 text-xs" disabled={placeholder || apply.isPending || apply.isSuccess} onClick={() => apply.mutate()}
-          title={placeholder ? "Rellena o quita los marcadores [..] primero" : "Sustituye la viñeta en tu perfil"}>
-          {apply.isSuccess ? "✓ Aplicada" : "Aplicar al perfil"}
+          title={placeholder ? "Fill in or remove the [..] placeholders first" : "Replaces the bullet in your profile"}>
+          {apply.isSuccess ? "✓ Applied" : "Apply to profile"}
         </button>
-        {placeholder && <span className="muted text-xs">Rellena o quita los marcadores [..] para aplicarla.</span>}
+        {placeholder && <span className="muted text-xs">Fill in or remove the [..] placeholders to apply it.</span>}
       </div>
       <ErrorBox error={apply.error} />
     </div>

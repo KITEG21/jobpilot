@@ -71,7 +71,7 @@ function pageUrl(site: string, page: string): string | null {
 }
 
 function NeedsProfile() {
-  return <Empty>Primero genera o rellena tu perfil en la pestaña «Perfil»: esta sección se alinea con él.</Empty>;
+  return <Empty>First generate or fill in your profile in the "Profile" tab: this section is aligned with it.</Empty>;
 }
 
 // --- CV ---
@@ -95,25 +95,25 @@ export function CvTab() {
     <div className="space-y-4">
       <div className="card flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-semibold">CV maestro</h2>
+          <h2 className="font-semibold">Master CV</h2>
           <p className="muted">
-            Generado desde tu perfil (cv/main_example.tex). Es la base de la que /apply y /redraft parten para cada oferta.
-            {st.cv_pdf_at && ` Compilado el ${when(st.cv_pdf_at)}`}
-            {st.cv_pages != null && ` · ${st.cv_pages} ${st.cv_pages === 1 ? "página" : "páginas"}`}
+            Generated from your profile (cv/main_example.tex). It is the base /apply and /redraft start from for each posting.
+            {st.cv_pdf_at && ` Compiled on ${when(st.cv_pdf_at)}`}
+            {st.cv_pages != null && ` · ${st.cv_pages} ${st.cv_pages === 1 ? "page" : "pages"}`}
             {st.cv_pdf_at && "."}
           </p>
-          {st.dirty && <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">Tu perfil tiene cambios que aún no están en este PDF.</p>}
+          {st.dirty && <p className="mt-1 text-sm text-amber-700 dark:text-amber-400">Your profile has changes that are not in this PDF yet.</p>}
           {!!st.cv_layout?.length && (
             <details className="mt-1 text-sm text-amber-700 dark:text-amber-400">
-              <summary className="cursor-pointer">{st.cv_layout.length} avisos de maquetación</summary>
+              <summary className="cursor-pointer">{st.cv_layout.length} layout warnings</summary>
               <ul className="list-disc pl-5">{st.cv_layout.map((x, i) => <li key={i}>{x}</li>)}</ul>
             </details>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {st.cv_pdf && <a className="btn-ghost" href={fileUrl(st.cv_pdf)} download="CV.pdf">Descargar PDF</a>}
+          {st.cv_pdf && <a className="btn-ghost" href={fileUrl(st.cv_pdf)} download="CV.pdf">Download PDF</a>}
           <button className="btn-primary" disabled={!!runId || apply.isPending} onClick={() => apply.mutate()}>
-            {st.cv_pdf ? "Regenerar desde el perfil" : "Generar PDF"}
+            {st.cv_pdf ? "Regenerate from profile" : "Generate PDF"}
           </button>
         </div>
       </div>
@@ -128,12 +128,12 @@ export function CvTab() {
         {st.cv_pdf ? (
           <iframe
             key={`${st.cv_pdf_at}-${stamp}`}
-            title="CV maestro"
+            title="Master CV"
             src={`${fileUrl(st.cv_pdf)}&t=${encodeURIComponent(`${st.cv_pdf_at}-${stamp}`)}#view=FitH`}
             className="h-[80vh] w-full rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800"
           />
         ) : (
-          <Empty>Aún no hay PDF: pulsa «Generar PDF» o pídeselo al chat.</Empty>
+          <Empty>No PDF yet: click "Generate PDF" or ask the chat.</Empty>
         )}
       </div>
       <CvReviewPanel />
@@ -144,11 +144,11 @@ export function CvTab() {
 // --- LinkedIn ---
 
 const AREA_LABEL: Record<string, string> = {
-  headline: "Titular", about: "Acerca de", experience: "Experiencia", education: "Formación", skills: "Aptitudes",
-  projects: "Proyectos", certifications: "Licencias y certificaciones", languages: "Idiomas", featured: "Destacado", other: "Otro",
+  headline: "Headline", about: "About", experience: "Experience", education: "Education", skills: "Skills",
+  projects: "Projects", certifications: "Licenses and certifications", languages: "Languages", featured: "Featured", other: "Other",
 };
-const ACTION_LABEL: Record<string, string> = { replace: "Cambiar", add: "Añadir", remove: "Quitar" };
-const APPLIED_LABEL: Record<string, string> = { applied: "aplicado por Claude", skipped: "ya estaba", failed: "falló" };
+const ACTION_LABEL: Record<string, string> = { replace: "Replace", add: "Add", remove: "Remove" };
+const APPLIED_LABEL: Record<string, string> = { applied: "applied by Claude", skipped: "already there", failed: "failed" };
 const DETAILS: Record<string, string> = {
   experience: "experience", education: "education", skills: "skills", projects: "projects",
   certifications: "certifications", languages: "languages", featured: "featured",
@@ -163,18 +163,18 @@ function linkedinUrl(profileUrl: string, area: string): string {
 function claudePrompt(profileUrl: string, changes: LinkedInChange[]): string {
   const list = changes.map((c, i) => {
     const where = `${AREA_LABEL[c.area] ?? c.area}${c.target ? ` (${c.target})` : ""}`;
-    const what = c.action === "remove" ? "Quitar este contenido" : c.action === "add" ? "Añadir" : "Reemplazar por";
+    const what = c.action === "remove" ? "Remove this content" : c.action === "add" ? "Add" : "Replace with";
     return `${i + 1}. [${where}] ${what}:\n${c.action === "remove" ? c.current : c.proposed}`;
   }).join("\n\n");
-  return `Ayúdame a actualizar mi perfil de LinkedIn (${profileUrl || "mi perfil"}) con los cambios de abajo.
+  return `Help me update my LinkedIn profile (${profileUrl || "my profile"}) with the changes below.
 
-Reglas:
-- Trabaja solo en mi perfil de LinkedIn, en esta pestaña.
-- Para cada cambio, muéstrame el texto actual y el propuesto y espera a que te diga «sí» antes de guardarlo.
-- No cambies nada que no esté en la lista. No publiques posts, no envíes mensajes ni invitaciones, no cambies ajustes de la cuenta.
-- Si una pantalla no coincide con lo esperado, detente y pregúntame.
+Rules:
+- Work only on my LinkedIn profile, in this tab.
+- For each change, show me the current text and the proposed text and wait for me to say "yes" before saving it.
+- Do not change anything that is not in the list. Do not publish posts, send messages or invitations, or change account settings.
+- If a screen does not match what you expect, stop and ask me.
 
-Cambios:
+Changes:
 
 ${list}`;
 }
@@ -207,21 +207,21 @@ export function LinkedInTab() {
       <div className="card space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="max-w-2xl">
-            <h2 className="font-semibold">Alinear LinkedIn con tu perfil</h2>
+            <h2 className="font-semibold">Align LinkedIn with your profile</h2>
             <p className="muted mt-1">
-              Compara tu LinkedIn (el PDF exportado de «Auditoría») con tu perfil y propone cada cambio listo para pegar, resolviendo los
-              arreglos del diagnóstico: titular con ancla, especialidad y prueba; «Acerca de» en cinco movimientos; experiencia como resultados.
-              Aplícalos tú o con Claude in Chrome, que te pide confirmación antes de guardar cada uno.
+              Compares your LinkedIn (the PDF exported in "Audit") with your profile and proposes each change ready to paste, resolving the
+              diagnosis fixes: anchored headline, specialty and proof; "About" in five moves; experience as results.
+              Apply them yourself or with Claude in Chrome, which asks for confirmation before saving each one.
             </p>
           </div>
           <button className="btn-primary" disabled={make.isPending} onClick={() => make.mutate()}>
-            {make.isPending ? "Analizando…" : plan ? "Volver a analizar" : "Proponer cambios"}
+            {make.isPending ? "Analyzing…" : plan ? "Analyze again" : "Propose changes"}
           </button>
         </div>
         <ErrorBox error={make.error} />
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          JobPilot no edita LinkedIn por su cuenta: sus condiciones prohíben automatizar el perfil y podrían restringir tu cuenta.
-          Exporta de nuevo el PDF tras los cambios para que el próximo análisis parta del estado real.
+          JobPilot does not edit LinkedIn on its own: its terms forbid automating the profile and could restrict your account.
+          Export the PDF again after the changes so the next analysis starts from the real state.
         </p>
       </div>
 
@@ -232,35 +232,35 @@ export function LinkedInTab() {
             <div className="card space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="max-w-2xl">
-                  <h3 className="font-semibold">Aplicarlo automáticamente con Claude</h3>
+                  <h3 className="font-semibold">Apply automatically with Claude</h3>
                   <p className="muted mt-1">
-                    Claude escribe los {pending.length} cambios pendientes en tu perfil, uno a uno, sin preguntar, y anota el resultado de
-                    cada uno. «En mi Chrome» usa Claude in Chrome con tu sesión de siempre (recomendado para LinkedIn); «Chrome de JobPilot»
-                    usa la ventana de JobPilot, donde debes haber iniciado sesión en LinkedIn.
+                    Claude types the {pending.length} pending changes into your profile, one by one, without asking, and records the outcome of
+                    each. "In my Chrome" uses Claude in Chrome with your usual session (recommended for LinkedIn); "JobPilot's Chrome"
+                    uses JobPilot's window, where you must have signed in to LinkedIn.
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <button className="btn-primary" disabled={auto.isPending || autoRun != null} onClick={() => auto.mutate("chrome")}>En mi Chrome</button>
-                  <button className="btn-ghost" disabled={auto.isPending || autoRun != null} onClick={() => auto.mutate("agent")}>Chrome de JobPilot</button>
+                  <button className="btn-primary" disabled={auto.isPending || autoRun != null} onClick={() => auto.mutate("chrome")}>In my Chrome</button>
+                  <button className="btn-ghost" disabled={auto.isPending || autoRun != null} onClick={() => auto.mutate("agent")}>JobPilot's Chrome</button>
                 </div>
               </div>
               <ErrorBox error={auto.error} />
               {autoRun && <RunLog runId={autoRun} compact onEnd={() => { setAutoRun(null); qc.invalidateQueries({ queryKey: ["linkedin-applied"] }); }} />}
               {applied.data?.runs.slice(-1).map((r) => (
-                <p key={r.at} className="muted text-xs">Última pasada: {r.status} · {r.summary}{r.cost ? ` · $${r.cost.toFixed(3)}` : ""}</p>
+                <p key={r.at} className="muted text-xs">Last pass: {r.status} · {r.summary}{r.cost ? ` · $${r.cost.toFixed(3)}` : ""}</p>
               ))}
             </div>
           )}
           {!!pending.length && (
             <div className="card flex flex-wrap items-center justify-between gap-3">
               <div className="max-w-2xl">
-                <h3 className="font-semibold">O revisando cada cambio tú, con Claude in Chrome</h3>
+                <h3 className="font-semibold">Or review each change yourself, with Claude in Chrome</h3>
                 <p className="muted mt-1">
-                  Abre tu perfil de LinkedIn en Chrome, abre la extensión Claude y pega este encargo con los {pending.length} cambios pendientes.
+                  Open your LinkedIn profile in Chrome, open the Claude extension and paste this brief with the {pending.length} pending changes.
                 </p>
               </div>
               <div className="flex gap-2">
-                <a className="btn-ghost" href={linkedinUrl(profileUrl, "headline")} target="_blank" rel="noreferrer">Abrir LinkedIn ↗</a>
+                <a className="btn-ghost" href={linkedinUrl(profileUrl, "headline")} target="_blank" rel="noreferrer">Open LinkedIn ↗</a>
                 <button
                   className="btn-primary"
                   onClick={async () => {
@@ -273,7 +273,7 @@ export function LinkedInTab() {
                     }
                   }}
                 >
-                  {copied ? "✓ Copiado" : "Copiar encargo"}
+                  {copied ? "✓ Copied" : "Copy brief"}
                 </button>
               </div>
             </div>
@@ -287,11 +287,11 @@ export function LinkedInTab() {
                 title={<>{AREA_LABEL[c.area] ?? c.area}{c.target && <span className="text-slate-500"> · {c.target}</span>}</>}
                 badge={applied.data?.applied[String(i)] ? `${ACTION_LABEL[c.action]} · ${APPLIED_LABEL[applied.data.applied[String(i)].status]}` : ACTION_LABEL[c.action]}
                 why={applied.data?.applied[String(i)]?.note ? `${c.why} · Claude: ${applied.data.applied[String(i)].note}` : c.why}
-                actions={<a className="btn-ghost !h-8 text-xs" href={linkedinUrl(profileUrl, c.area)} target="_blank" rel="noreferrer">Editar en LinkedIn ↗</a>}
+                actions={<a className="btn-ghost !h-8 text-xs" href={linkedinUrl(profileUrl, c.area)} target="_blank" rel="noreferrer">Edit on LinkedIn ↗</a>}
               >
                 <div className={`grid gap-3 ${c.current && c.action !== "add" ? "lg:grid-cols-2" : ""}`}>
-                  {c.current && c.action !== "add" && <TextBlock label="Ahora" text={c.current} muted />}
-                  {c.action !== "remove" && <TextBlock label="Propuesto" text={c.proposed} copy />}
+                  {c.current && c.action !== "add" && <TextBlock label="Now" text={c.current} muted />}
+                  {c.action !== "remove" && <TextBlock label="Proposed" text={c.proposed} copy />}
                 </div>
               </ChangeCard>
             ))}
@@ -309,13 +309,13 @@ const PRIORITY: Record<string, string> = {
   medium: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300",
   low: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
 };
-const PRIORITY_LABEL: Record<string, string> = { high: "Alta", medium: "Media", low: "Baja" };
+const PRIORITY_LABEL: Record<string, string> = { high: "High", medium: "Medium", low: "Low" };
 
 function portfolioBrief(site: string, plan: PortfolioPlan): string {
   const items = plan.changes.map((c, i) =>
-    `${i + 1}. **${c.page} - ${c.area}** (${PRIORITY_LABEL[c.priority]}): ${c.change}${c.suggested_text ? `\n   Texto:\n   > ${c.suggested_text.replace(/\n/g, "\n   > ")}` : ""}`,
+    `${i + 1}. **${c.page} - ${c.area}** (${PRIORITY_LABEL[c.priority]}): ${c.change}${c.suggested_text ? `\n   Text:\n   > ${c.suggested_text.replace(/\n/g, "\n   > ")}` : ""}`,
   ).join("\n");
-  return `# Cambios para el portafolio ${site}\n\n${plan.summary}\n\n${items}\n\nUsa solo estos textos y datos; no inventes logros ni cifras.`;
+  return `# Changes for the portfolio ${site}\n\n${plan.summary}\n\n${items}\n\nUse only these texts and facts; do not invent achievements or figures.`;
 }
 
 export function PortfolioTab() {
@@ -332,10 +332,10 @@ export function PortfolioTab() {
     <div className="space-y-4">
       <div className="card flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-2xl">
-          <h2 className="font-semibold">Alinear tu portafolio con tu perfil</h2>
+          <h2 className="font-semibold">Align your portfolio with your profile</h2>
           <p className="muted mt-1">
-            Lee tu portafolio{site ? ` (${site})` : ""} y te dice qué cambiar en cada página, con los textos listos. Puedes pasarle la lista
-            completa a quien lo mantenga, o a un agente en el repositorio del portafolio.
+            Reads your portfolio{site ? ` (${site})` : ""} and tells you what to change on each page, with the texts ready. You can hand the
+            full list to whoever maintains it, or to an agent in the portfolio's repository.
           </p>
         </div>
         <div className="flex gap-2">
@@ -352,11 +352,11 @@ export function PortfolioTab() {
                 }
               }}
             >
-              {copied ? "✓ Copiado" : "Copiar instrucciones (Markdown)"}
+              {copied ? "✓ Copied" : "Copy instructions (Markdown)"}
             </button>
           )}
           <button className="btn-primary" disabled={make.isPending} onClick={() => make.mutate()}>
-            {make.isPending ? "Analizando…" : plan ? "Volver a analizar" : "Analizar portafolio"}
+            {make.isPending ? "Analyzing…" : plan ? "Analyze again" : "Analyze portfolio"}
           </button>
         </div>
       </div>
@@ -374,10 +374,10 @@ export function PortfolioTab() {
                 badge={PRIORITY_LABEL[c.priority]}
                 badgeStyle={PRIORITY[c.priority]}
                 why={c.why}
-                actions={site && pageUrl(site, c.page) ? <a className="btn-ghost !h-8 text-xs" href={pageUrl(site, c.page)!} target="_blank" rel="noreferrer">Ver página ↗</a> : null}
+                actions={site && pageUrl(site, c.page) ? <a className="btn-ghost !h-8 text-xs" href={pageUrl(site, c.page)!} target="_blank" rel="noreferrer">View page ↗</a> : null}
               >
                 <p className="text-sm">{c.change}</p>
-                {c.suggested_text && <div className="mt-2"><TextBlock label="Texto sugerido" text={c.suggested_text} copy /></div>}
+                {c.suggested_text && <div className="mt-2"><TextBlock label="Suggested text" text={c.suggested_text} copy /></div>}
               </ChangeCard>
             ))}
           </div>

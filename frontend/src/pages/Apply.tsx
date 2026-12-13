@@ -43,18 +43,18 @@ export interface ApplySession {
 }
 
 const SOURCE: Record<string, [string, string]> = {
-  contact: ["Contacto", "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300"],
-  document: ["Documento", "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300"],
-  ai: ["IA", "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300"],
-  edited: ["Editado", "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"],
-  manual: ["Tú", "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"],
+  contact: ["Contact", "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300"],
+  document: ["Document", "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300"],
+  ai: ["AI", "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300"],
+  edited: ["Edited", "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"],
+  manual: ["You", "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"],
   sensitive: ["Personal", "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300"],
-  consent: ["Términos", "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300"],
-  policy: ["Tu ajuste", "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300"],
+  consent: ["Terms", "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300"],
+  policy: ["Your setting", "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300"],
   unknown: ["—", "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"],
 };
 const STATUS: Record<string, string> = {
-  opening: "Abriendo", review: "Lista para revisar", submitted: "Enviada", cancelled: "Cancelada", failed: "Falló",
+  opening: "Opening", review: "Ready for review", submitted: "Submitted", cancelled: "Cancelled", failed: "Failed",
 };
 
 /** Start an assisted application from a posting or a tracker row; returns the session. */
@@ -69,18 +69,18 @@ export function useStartApply() {
 export default function ApplyPage() {
   const [params, setParams] = useSearchParams();
   const sessions = useQuery({ queryKey: ["apply-sessions"], queryFn: () => api.get<ApplySession[]>("/applications"), refetchInterval: 8000 });
-  const current = Number(params.get("sesion")) || sessions.data?.find((s) => s.status === "review" || s.status === "opening")?.id;
+  const current = Number(params.get("session")) || sessions.data?.find((s) => s.status === "review" || s.status === "opening")?.id;
 
   return (
     <div>
       <PageHeader
-        title="Aplicar"
-        subtitle="JobPilot abre el formulario en un Chrome visible y rellena lo que puede justificar; donde el código no llega, Claude continúa en el navegador. Se detiene antes de enviar salvo que actives el envío automático. Los CAPTCHA siempre son tuyos."
+        title="Apply"
+        subtitle="JobPilot opens the form in a visible Chrome and fills in what it can justify; where the code falls short, Claude continues in the browser. It stops before submitting unless you enable auto-submit. CAPTCHAs are always yours."
       />
       <AutopilotPanel />
       <ErrorBox error={sessions.error} />
       {sessions.isSuccess && !sessions.data.length && (
-        <Empty>Empieza desde una oferta («Aplicar asistido») o desde un borrador del Pipeline.</Empty>
+        <Empty>Start from a job ("Assisted apply") or from a draft in the Pipeline.</Empty>
       )}
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
         {!!sessions.data?.length && (
@@ -88,9 +88,9 @@ export default function ApplyPage() {
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {sessions.data.map((s) => (
                 <li key={s.id}>
-                  <button className={`w-full px-4 py-3 text-left text-sm transition-colors ${current === s.id ? "bg-indigo-50/80 shadow-[inset_3px_0_0_var(--color-indigo-500)] dark:bg-indigo-500/10" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`} onClick={() => setParams({ sesion: String(s.id) })}>
+                  <button className={`w-full px-4 py-3 text-left text-sm transition-colors ${current === s.id ? "bg-indigo-50/80 shadow-[inset_3px_0_0_var(--color-indigo-500)] dark:bg-indigo-500/10" : "hover:bg-slate-50 dark:hover:bg-slate-800/50"}`} onClick={() => setParams({ session: String(s.id) })}>
                     <div className="truncate font-medium">{s.role}</div>
-                    <div className="muted truncate text-xs">{s.company} · {STATUS[s.status]}{s.autopilot ? " · piloto" : ""}</div>
+                    <div className="muted truncate text-xs">{s.company} · {STATUS[s.status]}{s.autopilot ? " · autopilot" : ""}</div>
                   </button>
                 </li>
               ))}
@@ -138,12 +138,12 @@ function SessionView({ id }: { id: number }) {
   const agentButtons = (
     <>
       <button className="btn-ghost" disabled={toAgent.isPending || runId != null} onClick={() => toAgent.mutate("agent")}
-        title="Claude Code continúa en esta misma ventana, con lo ya rellenado y las respuestas preparadas">
-        Continuar con Claude
+        title="Claude Code continues in this same window, with what is already filled in and the prepared answers">
+        Continue with Claude
       </button>
       <button className="btn-ghost" disabled={toAgent.isPending || runId != null} onClick={() => toAgent.mutate("chrome")}
-        title="Claude in Chrome lo hace en tu Chrome habitual (sitios que bloquean el navegador automatizado). Necesita la extensión conectada.">
-        Claude en mi Chrome
+        title="Claude in Chrome does it in your usual Chrome (sites that block the automated browser). Needs the extension connected.">
+        Claude in my Chrome
       </button>
     </>
   );
@@ -152,9 +152,9 @@ function SessionView({ id }: { id: number }) {
       className="btn-ghost"
       disabled={handoff.isPending}
       onClick={() => handoff.mutate()}
-      title="Para sitios que bloquean el navegador automatizado: abre la oferta en tu navegador habitual"
+      title="For sites that block the automated browser: opens the posting in your usual browser"
     >
-      Continuar en mi navegador ↗
+      Continue in my browser ↗
     </button>
   );
 
@@ -169,15 +169,15 @@ function SessionView({ id }: { id: number }) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold">{s.role}</h2>
-            <p className="muted">{s.company} · {s.ats} · <a className="hover:underline" href={s.form_url} target="_blank" rel="noreferrer">formulario ↗</a></p>
+            <p className="muted">{s.company} · {s.ats} · <a className="hover:underline" href={s.form_url} target="_blank" rel="noreferrer">form ↗</a></p>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {s.mode && <span className={`badge ${MODE_STYLE[s.mode]}`}>{MODE_LABEL[s.mode]}</span>}
-            {!!s.agent_cost && <span className="badge bg-slate-100 dark:bg-slate-800">agente ${s.agent_cost.toFixed(3)}</span>}
+            {!!s.agent_cost && <span className="badge bg-slate-100 dark:bg-slate-800">agent ${s.agent_cost.toFixed(3)}</span>}
             <span className="badge bg-slate-100 dark:bg-slate-800">{STATUS[s.status]}</span>
           </div>
         </div>
-        <p className="muted text-xs">CV: {s.cv_file ?? "ninguno"} · Carta: {s.cover_file ?? "ninguna"}</p>
+        <p className="muted text-xs">CV: {s.cv_file ?? "none"} · Cover letter: {s.cover_file ?? "none"}</p>
         {s.status === "opening" && s.message ? (
           <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
             <span className="relative mt-1.5 flex size-2 shrink-0">
@@ -185,59 +185,59 @@ function SessionView({ id }: { id: number }) {
               <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
             </span>
             <div>
-              <div className="font-medium">Te espero en la ventana del navegador</div>
+              <div className="font-medium">Waiting for you in the browser window</div>
               <div className="mt-0.5">{s.message}</div>
             </div>
           </div>
         ) : (
           <>
-            {s.captcha && <p className="text-sm text-amber-700 dark:text-amber-400">Hay un CAPTCHA en el formulario: resuélvelo tú en la ventana del navegador antes de enviar.</p>}
+            {s.captcha && <p className="text-sm text-amber-700 dark:text-amber-400">There is a CAPTCHA on the form: solve it yourself in the browser window before submitting.</p>}
             {s.message && <p className="text-sm">{s.message}</p>}
           </>
         )}
         {!!pendingYou.length && s.status === "review" && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
-            Te esperan {pendingYou.length} campos obligatorios en la ventana: {pendingYou.map((f) => f.label).join(" · ")}
+            {pendingYou.length} required fields are waiting for you in the window: {pendingYou.map((f) => f.label).join(" · ")}
           </p>
         )}
         {s.status === "review" && (
           <div className="flex flex-wrap gap-2 pt-1">
-            <button className="btn-ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()} title="Tras iniciar sesión o pasar al siguiente paso">Releer formulario</button>
+            <button className="btn-ghost" disabled={rescan.isPending} onClick={() => rescan.mutate()} title="After signing in or moving to the next step">Re-read form</button>
             <button className="btn-primary" disabled={!Object.keys(edits).length || save.isPending} onClick={() => save.mutate()}>
-              Aplicar {Object.keys(edits).length} cambios
+              Apply {Object.keys(edits).length} changes
             </button>
             <button
               className="btn-danger"
               disabled={submit.isPending}
-              onClick={() => confirm(`¿Enviar la aplicación a ${s.company}? Se pulsará el botón de enviar del formulario. Esto no se puede deshacer.`) && submit.mutate()}
+              onClick={() => confirm(`Submit the application to ${s.company}? The form's submit button will be clicked. This cannot be undone.`) && submit.mutate()}
             >
-              Enviar ahora
+              Submit now
             </button>
-            <button className="btn-ghost" disabled={markSent.isPending} onClick={() => confirm("¿La enviaste tú en el navegador? Se registrará como «applied» en el tracker.") && markSent.mutate()}>
-              Ya está enviada
+            <button className="btn-ghost" disabled={markSent.isPending} onClick={() => confirm("Did you submit it yourself in the browser? It will be recorded as \"applied\" in the tracker.") && markSent.mutate()}>
+              Already submitted
             </button>
             {agentButtons}
             {handoffButton}
-            <button className="btn-ghost" onClick={() => cancel.mutate()}>Cancelar</button>
+            <button className="btn-ghost" onClick={() => cancel.mutate()}>Cancel</button>
           </div>
         )}
         {s.status === "opening" && <div className="flex flex-wrap gap-2 pt-1">{handoffButton}</div>}
         <ErrorBox error={rescan.error || save.error || submit.error || markSent.error || cancel.error || handoff.error || toAgent.error} />
         {!!s.agent_log.length && (
           <details className="text-sm">
-            <summary className="muted cursor-pointer">Pasos del agente ({s.agent_log.length})</summary>
+            <summary className="muted cursor-pointer">Agent steps ({s.agent_log.length})</summary>
             <ul className="mt-1 space-y-1">
               {s.agent_log.map((a, i) => (
                 <li key={i}>
                   <b>{a.status}</b> <span className="muted">· {a.backend}{a.cost ? ` · $${a.cost.toFixed(3)}` : ""} · {a.reason}</span>
                   <div>{a.summary}</div>
-                  {!!a.pending.length && <div className="text-amber-700 dark:text-amber-400">Pendiente: {a.pending.join(" · ")}</div>}
+                  {!!a.pending.length && <div className="text-amber-700 dark:text-amber-400">Pending: {a.pending.join(" · ")}</div>}
                 </li>
               ))}
             </ul>
           </details>
         )}
-        {submit.data && !submit.data.confirmed && <p className="text-sm text-amber-700">Pulsé «{submit.data.clicked}» pero no vi confirmación: revisa la ventana.</p>}
+        {submit.data && !submit.data.confirmed && <p className="text-sm text-amber-700">I clicked "{submit.data.clicked}" but saw no confirmation: check the window.</p>}
       </div>
 
       {live && (
@@ -252,7 +252,7 @@ function SessionView({ id }: { id: number }) {
         <div className="card overflow-x-auto !p-0">
           <table className="w-full text-sm">
             <thead className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-800">
-              <tr><th className="px-4 py-3">Campo</th><th className="px-4 py-3">Valor</th><th className="px-4 py-3">Origen</th></tr>
+              <tr><th className="px-4 py-3">Field</th><th className="px-4 py-3">Value</th><th className="px-4 py-3">Source</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {s.fields.map((f) => {
@@ -267,7 +267,7 @@ function SessionView({ id }: { id: number }) {
                     </td>
                     <td className="min-w-64 px-4 py-3">
                       {locked ? (
-                        <span className="muted">{f.kind === "file" ? (f.value.split(/[\\/]/).pop() || "—") : "En la ventana del navegador"}</span>
+                        <span className="muted">{f.kind === "file" ? (f.value.split(/[\\/]/).pop() || "—") : "In the browser window"}</span>
                       ) : f.options.length ? (
                         <select className="input" value={value} disabled={s.status !== "review"} onChange={(e) => setEdits({ ...edits, [f.id]: e.target.value })}>
                           <option value="">—</option>
@@ -293,8 +293,8 @@ function SessionView({ id }: { id: number }) {
 
       {s.has_screenshot && (
         <div className="card">
-          <h3 className="mb-2 text-sm font-semibold">Captura del formulario</h3>
-          <img className="w-full rounded-xl border border-slate-200 dark:border-slate-800" src={`/api/applications/${id}/screenshot?t=${shot}`} alt="Captura del formulario rellenado" />
+          <h3 className="mb-2 text-sm font-semibold">Form screenshot</h3>
+          <img className="w-full rounded-xl border border-slate-200 dark:border-slate-800" src={`/api/applications/${id}/screenshot?t=${shot}`} alt="Screenshot of the filled-in form" />
         </div>
       )}
     </div>
@@ -330,49 +330,49 @@ function KitPanel({ id }: { id: number }) {
     <details className="card group" open>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
         <div>
-          <h3 className="font-semibold">Kit para rellenar a mano</h3>
-          <p className="muted">Para cuando el sitio no deja usar el navegador automático: copia cada dato con un clic.</p>
+          <h3 className="font-semibold">Fill-it-yourself kit</h3>
+          <p className="muted">For when the site does not allow the automated browser: copy each value with one click.</p>
         </div>
         <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
       </summary>
 
       <div className="mt-4 space-y-5">
-        <KitSection title="Contacto" items={k.contact} />
+        <KitSection title="Contact" items={k.contact} />
 
         {!!k.documents.length && (
           <section>
-            <h4 className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Documentos</h4>
+            <h4 className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Documents</h4>
             <div className="space-y-2">
               {k.documents.map((d) => (
                 <div key={d.rel} className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800/60">
                   <span className="font-medium">{d.label}</span>
                   <code className="min-w-0 flex-1 truncate font-mono text-xs text-slate-500" title={d.path}>{d.path}</code>
-                  <CopyButton value={d.path} label="Copiar ruta" />
-                  <a className="btn-ghost !h-7 !px-2.5 text-xs" href={fileUrl(d.rel)} target="_blank" rel="noreferrer">Abrir PDF</a>
+                  <CopyButton value={d.path} label="Copy path" />
+                  <a className="btn-ghost !h-7 !px-2.5 text-xs" href={fileUrl(d.rel)} target="_blank" rel="noreferrer">Open PDF</a>
                 </div>
               ))}
             </div>
-            <p className="muted mt-1.5 text-xs">En el formulario, pulsa «Subir archivo» y pega la ruta en el cuadro de nombre de archivo.</p>
+            <p className="muted mt-1.5 text-xs">On the form, click "Upload file" and paste the path into the file name box.</p>
           </section>
         )}
 
-        {!!k.form_answers.length && <KitSection title="Respuestas del formulario leído" items={k.form_answers} long />}
+        {!!k.form_answers.length && <KitSection title="Answers for the form that was read" items={k.form_answers} long />}
 
         <section>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Preguntas frecuentes</h4>
+            <h4 className="text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Common questions</h4>
             <button className="btn-ghost !h-8 text-xs" disabled={prepare.isPending} onClick={() => prepare.mutate()}>
-              {prepare.isPending ? "Redactando…" : k.answers.length ? "Volver a redactar" : "Preparar respuestas con IA"}
+              {prepare.isPending ? "Drafting…" : k.answers.length ? "Draft again" : "Prepare answers with AI"}
             </button>
           </div>
           <ErrorBox error={prepare.error} />
           {k.answers.length ? (
             <>
               <KitSection items={k.answers} long />
-              <p className="muted mt-1.5 text-xs">Redactadas con {k.model} ({k.created_at}) a partir de tu perfil y la oferta. Revísalas antes de enviar.</p>
+              <p className="muted mt-1.5 text-xs">Drafted with {k.model} ({k.created_at}) from your profile and the posting. Review them before submitting.</p>
             </>
           ) : (
-            <p className="muted">Resumen, motivación, pretensión salarial, disponibilidad, permiso de trabajo… redactadas para esta oferta.</p>
+            <p className="muted">Summary, motivation, salary expectations, availability, work permit… drafted for this posting.</p>
           )}
         </section>
       </div>
@@ -395,7 +395,7 @@ function KitSection({ title, items, long }: { title?: string; items: KitItem[]; 
             {item.value ? (
               <p className={`mt-0.5 break-words ${long ? "whitespace-pre-wrap" : "truncate font-medium"}`}>{item.value}</p>
             ) : (
-              <p className="muted mt-0.5 italic">Sin respuesta</p>
+              <p className="muted mt-0.5 italic">No answer</p>
             )}
             {item.note && <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{item.note}</p>}
           </div>
@@ -405,7 +405,7 @@ function KitSection({ title, items, long }: { title?: string; items: KitItem[]; 
   );
 }
 
-function CopyButton({ value, label = "Copiar" }: { value: string; label?: string }) {
+function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -420,7 +420,7 @@ function CopyButton({ value, label = "Copiar" }: { value: string; label?: string
         }
       }}
     >
-      {done ? "✓ Copiado" : label}
+      {done ? "✓ Copied" : label}
     </button>
   );
 }

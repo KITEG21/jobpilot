@@ -33,7 +33,7 @@ interface Status {
   last_run: { id: number; status: string; started_at: string; summary: Record<string, number> | null } | null;
 }
 
-export const MODE_LABEL: Record<Mode, string> = { playwright: "Código", agent: "Agente (Chrome de JobPilot)", chrome: "Claude in Chrome" };
+export const MODE_LABEL: Record<Mode, string> = { playwright: "Code", agent: "Agent (JobPilot's Chrome)", chrome: "Claude in Chrome" };
 export const MODE_STYLE: Record<Mode, string> = {
   playwright: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   agent: "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300",
@@ -63,24 +63,24 @@ export function AutopilotPanel() {
     <div className="card mb-6 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-3xl">
-          <h2 className="font-semibold">Piloto automático</h2>
+          <h2 className="font-semibold">Autopilot</h2>
           <p className="muted mt-1">
-            Aplica solo a tus mejores ofertas. Para cada sitio usa el motor más barato que funciona: el código de JobPilot (sin tokens de
-            agente) y, solo donde se atasca o el sitio lo exige, Claude Code en el navegador con un resumen ya preparado.
+            Applies only to your best-ranked jobs. For each site it uses the cheapest engine that works: JobPilot's code (no agent
+            tokens) and, only where it gets stuck or the site requires it, Claude Code in the browser with a ready-made brief.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-            <Chip ok={st.claude}>Claude Code {st.claude ? "instalado" : "no encontrado"}</Chip>
-            <Chip ok={st.npx}>npx {st.npx ? "disponible" : "no encontrado (Playwright MCP)"}</Chip>
-            <Chip ok>Enviadas hoy: {st.submitted_today}/{st.settings.daily_limit}</Chip>
-            <Chip ok>{st.queue_total} ofertas en cola (≥ {st.settings.min_score})</Chip>
-            {st.next_run && <Chip ok>Próxima: {new Date(st.next_run).toLocaleString()}</Chip>}
+            <Chip ok={st.claude}>Claude Code {st.claude ? "installed" : "not found"}</Chip>
+            <Chip ok={st.npx}>npx {st.npx ? "available" : "not found (Playwright MCP)"}</Chip>
+            <Chip ok>Sent today: {st.submitted_today}/{st.settings.daily_limit}</Chip>
+            <Chip ok>{st.queue_total} jobs in queue (≥ {st.settings.min_score})</Chip>
+            {st.next_run && <Chip ok>Next: {new Date(st.next_run).toLocaleString()}</Chip>}
           </div>
         </div>
         <div className="flex gap-2">
-          <button className="btn-ghost" onClick={() => setOpen(!open)}>{open ? "Ocultar ajustes" : "Ajustes"}</button>
+          <button className="btn-ghost" onClick={() => setOpen(!open)}>{open ? "Hide settings" : "Settings"}</button>
           <button className="btn-primary" disabled={!!runId || run.isPending || !st.queue_total || dirty} onClick={() => run.mutate()}
-            title={dirty ? "Guarda primero los ajustes" : undefined}>
-            Ejecutar ahora
+            title={dirty ? "Save the settings first" : undefined}>
+            Run now
           </button>
         </div>
       </div>
@@ -90,47 +90,47 @@ export function AutopilotPanel() {
       {open && (
         <div className="space-y-5 border-t border-slate-200/80 pt-4 dark:border-slate-800">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <Toggle checked={cfg.autopilot} onChange={(v) => set("autopilot", v)} label="Activar piloto automático programado" />
-            <Num label="Cada (horas, 0 = solo manual)" value={cfg.schedule_hours} onChange={(v) => set("schedule_hours", v)} />
-            <Num label="Puntuación mínima de la oferta" value={cfg.min_score} onChange={(v) => set("min_score", v)} />
-            <Num label="Ofertas por ejecución" value={cfg.per_run} onChange={(v) => set("per_run", v)} />
-            <Num label="Máximo de envíos al día" value={cfg.daily_limit} onChange={(v) => set("daily_limit", v)} />
-            <Num label="Pausa entre candidaturas (s)" value={cfg.pause_seconds} onChange={(v) => set("pause_seconds", v)} />
-            <Toggle checked={cfg.escalate} onChange={(v) => set("escalate", v)} label="Pasar al agente cuando el código se atasque" />
+            <Toggle checked={cfg.autopilot} onChange={(v) => set("autopilot", v)} label="Enable scheduled autopilot" />
+            <Num label="Every (hours, 0 = manual only)" value={cfg.schedule_hours} onChange={(v) => set("schedule_hours", v)} />
+            <Num label="Minimum job score" value={cfg.min_score} onChange={(v) => set("min_score", v)} />
+            <Num label="Jobs per run" value={cfg.per_run} onChange={(v) => set("per_run", v)} />
+            <Num label="Maximum submissions per day" value={cfg.daily_limit} onChange={(v) => set("daily_limit", v)} />
+            <Num label="Pause between applications (s)" value={cfg.pause_seconds} onChange={(v) => set("pause_seconds", v)} />
+            <Toggle checked={cfg.escalate} onChange={(v) => set("escalate", v)} label="Hand over to the agent when the code gets stuck" />
             <label className="text-sm">
-              <span className="label">Modelo del agente</span>
+              <span className="label">Agent model</span>
               <select className="input" value={cfg.agent_model} onChange={(e) => set("agent_model", e.target.value)}>
-                <option value="haiku">Haiku (más barato)</option>
-                <option value="sonnet">Sonnet (recomendado)</option>
-                <option value="opus">Opus (más capaz, más caro)</option>
-                <option value="">El de tu Claude Code</option>
+                <option value="haiku">Haiku (cheapest)</option>
+                <option value="sonnet">Sonnet (recommended)</option>
+                <option value="opus">Opus (most capable, most expensive)</option>
+                <option value="">Your Claude Code's default</option>
               </select>
             </label>
-            <Num label="Presupuesto máximo por candidatura (USD)" value={cfg.max_budget_usd} step={0.1} onChange={(v) => set("max_budget_usd", v)} />
+            <Num label="Maximum budget per application (USD)" value={cfg.max_budget_usd} step={0.1} onChange={(v) => set("max_budget_usd", v)} />
             <Toggle checked={cfg.prepare_with_apply} onChange={(v) => set("prepare_with_apply", v)}
-              label="Sin borrador: preparar CV y carta con /apply (si no, usa el CV maestro)" />
+              label="No draft: prepare the CV and cover letter with /apply (otherwise use the master CV)" />
           </div>
           <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm dark:border-amber-900/60 dark:bg-amber-950/30">
             <Toggle checked={cfg.auto_submit} onChange={(v) => set("auto_submit", v)}
-              label="Enviar sin revisión cuando todos los campos obligatorios estén resueltos" />
+              label="Submit without review when all required fields are resolved" />
             <Toggle checked={cfg.accept_required_consent} onChange={(v) => set("accept_required_consent", v)}
-              label="Aceptar las casillas de privacidad/términos marcadas como obligatorias" />
+              label="Accept the privacy/terms checkboxes marked as required" />
             <p className="muted text-xs">
-              Desactivado, todo queda relleno y se detiene antes de enviar. Nunca resuelve CAPTCHA ni responde preguntas demográficas
-              (salvo «prefiero no decirlo»). Automatizar LinkedIn va contra sus condiciones y puede restringir tu cuenta: mantén
-              límites bajos.
+              When off, everything is left filled in and stops before submitting. It never solves CAPTCHAs or answers demographic questions
+              (except "prefer not to say"). Automating LinkedIn goes against its terms and can restrict your account: keep the
+              limits low.
             </p>
           </div>
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">Motor por sitio</h3>
+              <h3 className="text-sm font-semibold">Engine per site</h3>
               <div className="flex gap-2">
-                <button className="btn-ghost !h-8 text-xs" onClick={() => set("rules", [...cfg.rules, { match: "", mode: "agent", why: "" }])}>Añadir</button>
-                <button className="btn-ghost !h-8 text-xs" onClick={() => set("rules", st.defaults)}>Restaurar</button>
+                <button className="btn-ghost !h-8 text-xs" onClick={() => set("rules", [...cfg.rules, { match: "", mode: "agent", why: "" }])}>Add</button>
+                <button className="btn-ghost !h-8 text-xs" onClick={() => set("rules", st.defaults)}>Reset</button>
               </div>
             </div>
-            <p className="muted mb-2 text-xs">Los sitios que no aparecen usan el código de JobPilot y pasan al agente solo si se atasca.</p>
+            <p className="muted mb-2 text-xs">Sites not listed use JobPilot's code and go to the agent only if it gets stuck.</p>
             <div className="space-y-2">
               {cfg.rules.map((r, i) => (
                 <div key={i} className="grid gap-2 sm:grid-cols-[12rem_14rem_minmax(0,1fr)_auto]">
@@ -138,22 +138,22 @@ export function AutopilotPanel() {
                   <select className="input" value={r.mode} onChange={(e) => set("rules", cfg.rules.map((x, j) => (j === i ? { ...x, mode: e.target.value as Mode } : x)))}>
                     {(Object.keys(MODE_LABEL) as Mode[]).map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
                   </select>
-                  <input className="input" placeholder="Motivo" value={r.why} onChange={(e) => set("rules", cfg.rules.map((x, j) => (j === i ? { ...x, why: e.target.value } : x)))} />
-                  <button className="btn-danger" onClick={() => set("rules", cfg.rules.filter((_, j) => j !== i))}>Quitar</button>
+                  <input className="input" placeholder="Reason" value={r.why} onChange={(e) => set("rules", cfg.rules.map((x, j) => (j === i ? { ...x, why: e.target.value } : x)))} />
+                  <button className="btn-danger" onClick={() => set("rules", cfg.rules.filter((_, j) => j !== i))}>Remove</button>
                 </div>
               ))}
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(cfg)}>Guardar ajustes</button>
-            {dirty && <button className="btn-ghost" onClick={() => setCfg(st.settings)}>Descartar</button>}
+            <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(cfg)}>Save settings</button>
+            {dirty && <button className="btn-ghost" onClick={() => setCfg(st.settings)}>Discard</button>}
           </div>
         </div>
       )}
 
       {!!st.queue.length && (
         <details>
-          <summary className="cursor-pointer text-sm font-medium">Cola: las próximas {st.queue.length} ofertas</summary>
+          <summary className="cursor-pointer text-sm font-medium">Queue: the next {st.queue.length} jobs</summary>
           <ul className="mt-2 space-y-1 text-sm">
             {st.queue.map((j) => (
               <li key={j.key} className="flex flex-wrap items-center gap-2">

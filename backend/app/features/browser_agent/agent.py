@@ -78,7 +78,7 @@ def _mcp_config(cdp: str) -> dict:
 def command(backend: Backend, model: str, budget: float, cdp: str | None, tmp: Path) -> list[str]:
     exe = resolve_exe(settings.claude_cli)
     if not exe:
-        raise AIError("Claude Code no está instalado o no está en el PATH: el agente de navegador lo necesita.", 503)
+        raise AIError("Claude Code is not installed or not on the PATH: the browser agent needs it.", 503)
     system = RULES + json.dumps(json_schema_of(AgentReport), ensure_ascii=False)
     argv = [exe, "-p", "--output-format", "stream-json", "--verbose", "--append-system-prompt", system,
             "--tools", "", "--no-session-persistence", "--max-budget-usd", f"{budget:.2f}"]
@@ -86,7 +86,7 @@ def command(backend: Backend, model: str, budget: float, cdp: str | None, tmp: P
         argv += ["--model", model]
     if backend == "agent":
         if not cdp:
-            raise AIError("Falta el navegador de JobPilot para el agente", 409)
+            raise AIError("JobPilot's browser is missing for the agent", 409)
         config = tmp / "mcp.json"
         config.write_text(json.dumps(_mcp_config(cdp)), encoding="utf-8")
         argv += ["--mcp-config", str(config), "--strict-mcp-config", "--allowedTools", f"mcp__{MCP_SERVER}"]
@@ -99,7 +99,7 @@ def parse_report(text: str) -> AgentReport:
     try:
         return AgentReport.model_validate(json.loads(extract_json(text), strict=False))
     except ValueError:
-        return AgentReport(status="failed", summary=(text or "El agente terminó sin informe").strip()[-500:])
+        return AgentReport(status="failed", summary=(text or "The agent finished without a report").strip()[-500:])
 
 
 def run(backend: Backend, brief: str, lr: LiveRun, model: str, budget: float, cdp: str | None = None,
@@ -110,8 +110,8 @@ def run(backend: Backend, brief: str, lr: LiveRun, model: str, budget: float, cd
     result_text, cost = "", None
     with tempfile.TemporaryDirectory() as tmp:
         argv = command(backend, model, budget, cdp, Path(tmp))
-        lr.emit("info", f"Agente de navegador ({'Claude in Chrome' if backend == 'chrome' else 'Chrome de JobPilot'} · "
-                        f"{model or 'modelo por defecto'} · máx. ${budget:.2f})")
+        lr.emit("info", f"Browser agent ({'Claude in Chrome' if backend == 'chrome' else 'JobPilot Chrome'} · "
+                        f"{model or 'default model'} · max ${budget:.2f})")
         proc = subprocess.Popen(argv, cwd=tmp, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, encoding="utf-8", errors="replace", bufsize=1)
         lr.process = proc
@@ -130,10 +130,10 @@ def run(backend: Backend, brief: str, lr: LiveRun, model: str, budget: float, cd
                     lr.emit(kind, text, **item)
             if lr.cancel.is_set() or time.time() > deadline:
                 proc.kill()
-                lr.emit("error", "Agente cancelado" if lr.cancel.is_set() else "El agente agotó el tiempo máximo")
+                lr.emit("error", "Agent cancelled" if lr.cancel.is_set() else "The agent timed out")
                 break
         proc.wait()
         lr.process = None
     report = parse_report(result_text)
-    lr.emit("text", f"Agente: {report.status} · {report.summary}" + (f" · ${cost:.3f}" if cost else ""))
+    lr.emit("text", f"Agent: {report.status} · {report.summary}" + (f" · ${cost:.3f}" if cost else ""))
     return report, cost

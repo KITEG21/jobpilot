@@ -7,7 +7,7 @@ For each posting (score >= min_score, not applied yet, not attempted in the last
    path first, the browser agent only where the site or the form needs it. With auto_submit off, everything is left
    filled for one-click review.
 3. A pause between applications, and a daily cap.
-Postings that need the candidate (CAPTCHA, sign-in, an unanswerable question) are left in «Aplicar» for review.
+Postings that need the candidate (CAPTCHA, sign-in, an unanswerable question) are left in 'Apply' for review.
 """
 
 import subprocess
@@ -60,7 +60,7 @@ def _has_draft(job: dict) -> bool:
 def _run_apply_workflow(db: Session, url: str, lr: LiveRun) -> bool:
     """/apply <url> with the workflow agent, waited for: it drafts the tailored CV and letter into the tracker."""
     agent = registry.agent_for_workflows(db)
-    lr.emit("info", f"Preparando CV y carta con /apply ({agent.label})…")
+    lr.emit("info", f"Preparing CV and cover letter with /apply ({agent.label})…")
     proc = subprocess.Popen(agent.agent_command("apply", postings.workflow_arguments("apply", url)), cwd=files.root(), stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     lr.process = proc
@@ -82,13 +82,13 @@ def run(lr: LiveRun) -> dict:
         cfg = automation.load(db)
         left = min(cfg.per_run, cfg.daily_limit - submitted_today(db))
         if left <= 0:
-            lr.emit("result", f"Límite diario alcanzado ({cfg.daily_limit} enviadas hoy).")
+            lr.emit("result", f"Daily limit reached ({cfg.daily_limit} submitted today).")
             return tally
         queue = candidates(db, cfg)[:left]
         if not queue:
-            lr.emit("result", f"No hay ofertas nuevas con puntuación ≥ {cfg.min_score} pendientes de aplicar.")
+            lr.emit("result", f"No new jobs scoring ≥ {cfg.min_score} left to apply to.")
             return tally
-        lr.emit("info", f"Piloto automático: {len(queue)} ofertas · envío automático {'activado' if cfg.auto_submit else 'desactivado'}")
+        lr.emit("info", f"Autopilot: {len(queue)} jobs · auto-submit {'on' if cfg.auto_submit else 'off'}")
         master_cv = candidate.status().get("cv_pdf")
         for n, job in enumerate(queue, 1):
             if lr.cancel.is_set():
@@ -106,7 +106,7 @@ def run(lr: LiveRun) -> dict:
                 db.refresh(s)
                 tally["cost_usd"] += s.agent_cost or 0
                 tally["submitted" if status == "submitted" else "review"] += 1
-                lr.emit("text", f"→ {'enviada' if status == 'submitted' else s.message or 'lista para revisar'}")
+                lr.emit("text", f"→ {'submitted' if status == 'submitted' else s.message or 'ready for review'}")
             except Exception as e:  # noqa: BLE001 - one broken posting must not stop the run
                 tally["failed"] += 1
                 lr.emit("error", f"{job['company']}: {getattr(e, 'message', None) or e}")
@@ -116,6 +116,6 @@ def run(lr: LiveRun) -> dict:
                         break
                     time.sleep(1)
     tally["cost_usd"] = round(tally["cost_usd"], 3)
-    lr.emit("result", f"Enviadas {tally['submitted']} · para revisar {tally['review']} · fallidas {tally['failed']}"
-                      + (f" · agente ${tally['cost_usd']:.2f}" if tally["cost_usd"] else ""))
+    lr.emit("result", f"Submitted {tally['submitted']} · to review {tally['review']} · failed {tally['failed']}"
+                      + (f" · agent ${tally['cost_usd']:.2f}" if tally["cost_usd"] else ""))
     return tally

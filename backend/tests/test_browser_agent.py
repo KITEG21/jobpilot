@@ -57,7 +57,7 @@ def test_application_brief(workspace):
         {"label": "Resume", "kind": "file", "value": "C:/cv.pdf", "filled": True, "source": "document"},
         {"label": "Gender", "kind": "select", "value": "", "required": True, "source": "sensitive", "note": "personal"},
     ]
-    kit = [{"label": "Pretensión salarial", "value": "Per the profile: 6k EUR"}]
+    kit = [{"label": "Salary expectations", "value": "Per the profile: 6k EUR"}]
     b = briefs.application("Acme", "Dev", "https://x.test/apply", fields, kit, "C:/cv.pdf", None, "agent", False, False, "stuck")
     assert "Select that tab" in b and "STOP before the final submit" in b and "Do not tick privacy" in b
     assert "- Email: a@b.c (already filled)" in b and "upload C:/cv.pdf (already attached)" in b and "- Gender: (no value" in b
@@ -86,14 +86,14 @@ def test_policy_only_touches_required_fields():
 
 def test_stuck_reason():
     s = ApplySession(fields=[], captcha=False)
-    assert "no encontró" in applying.stuck_reason(s)
+    assert "did not find" in applying.stuck_reason(s)
     s.fields = [{"label": "Email", "kind": "email", "required": True, "filled": True},
                 {"label": "Resume", "kind": "file", "required": True, "value": "cv.pdf"}]
     assert applying.stuck_reason(s) is None
     s.fields.append({"label": "Years with Go", "kind": "number", "required": True, "filled": False, "current": ""})
-    assert "1 campos obligatorios" in applying.stuck_reason(s)
-    s.fields[2] = {"label": "Start", "kind": "date", "note": "No se pudo rellenar: x"}
-    assert "no pudo rellenar" in applying.stuck_reason(s)
+    assert "1 required fields unresolved" in applying.stuck_reason(s)
+    s.fields[2] = {"label": "Start", "kind": "date", "note": "Could not fill in: x"}
+    assert "could not fill in" in applying.stuck_reason(s)
 
 
 class _Run:
@@ -145,7 +145,7 @@ def test_pipeline_escalates_only_when_stuck(db, monkeypatch):
 
     monkeypatch.setattr(applying, "_scan_and_fill", scan_with([{"label": "Q", "kind": "text", "required": True, "filled": False}]))
     applying.run_pipeline(db, _session(db, "https://boards.greenhouse.io/a/jobs/1"), _Run(), automation.AutomationSettings())
-    assert calls and calls[0][0] == "agent" and "obligatorios" in calls[0][1]
+    assert calls and calls[0][0] == "agent" and "required fields" in calls[0][1]
 
     calls.clear()
     monkeypatch.setattr(applying, "_scan_and_fill", scan_with([{"label": "Q", "kind": "text", "required": True, "filled": True}]))

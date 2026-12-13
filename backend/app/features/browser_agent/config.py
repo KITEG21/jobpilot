@@ -29,13 +29,13 @@ class SiteRule(BaseModel):
 
 DEFAULT_RULES = [
     SiteRule(match="linkedin.com", mode="chrome",
-             why="Easy Apply es un modal de varios pasos y LinkedIn restringe navegadores automatizados: Claude en tu Chrome real"),
-    SiteRule(match="indeed.", mode="chrome", why="Cloudflare bloquea el Chrome automatizado"),
-    SiteRule(match="glassdoor.", mode="chrome", why="Verificaciones anti-bot y cuenta obligatoria"),
-    SiteRule(match="myworkdayjobs.com", mode="agent", why="Workday: cuenta y formularios de varios pasos con widgets propios"),
-    SiteRule(match="successfactors.", mode="agent", why="Formularios de varios pasos"),
-    SiteRule(match="icims.com", mode="agent", why="Formularios de varios pasos"),
-    SiteRule(match="taleo.net", mode="agent", why="Formularios de varios pasos"),
+             why="Easy Apply is a multi-step modal and LinkedIn restricts automated browsers: Claude in your real Chrome"),
+    SiteRule(match="indeed.", mode="chrome", why="Cloudflare blocks the automated Chrome"),
+    SiteRule(match="glassdoor.", mode="chrome", why="Anti-bot checks and a mandatory account"),
+    SiteRule(match="myworkdayjobs.com", mode="agent", why="Workday: account and multi-step forms with custom widgets"),
+    SiteRule(match="successfactors.", mode="agent", why="Multi-step forms"),
+    SiteRule(match="icims.com", mode="agent", why="Multi-step forms"),
+    SiteRule(match="taleo.net", mode="agent", why="Multi-step forms"),
 ]
 
 

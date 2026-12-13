@@ -40,7 +40,7 @@ def status(db: Session = Depends(get_db)):
 @router.put("")
 def save(body: automation.AutomationSettings, db: Session = Depends(get_db)):
     if body.max_budget_usd <= 0 or body.daily_limit < 0 or body.per_run < 1:
-        raise AppError("Revisa los límites: presupuesto > 0, al menos 1 oferta por ejecución", 422)
+        raise AppError("Check the limits: budget > 0, at least 1 job per run", 422)
     saved = automation.save(db, body)
     scheduler.reschedule_autopilot()
     return saved
@@ -48,7 +48,7 @@ def save(body: automation.AutomationSettings, db: Session = Depends(get_db)):
 
 @router.post("/autopilot/run")
 def run_autopilot():
-    return {"run_id": manager.start_task("autopilot", "Piloto automático de candidaturas", autopilot.run)}
+    return {"run_id": manager.start_task("autopilot", "Application autopilot", autopilot.run)}
 
 
 @router.get("/linkedin")
@@ -63,5 +63,5 @@ class LinkedInIn(BaseModel):
 
 @router.post("/linkedin")
 def apply_linkedin(body: LinkedInIn):
-    return {"run_id": manager.start_task("profile", "Aplicar el plan en LinkedIn",
+    return {"run_id": manager.start_task("profile", "Apply the plan on LinkedIn",
                                          lambda lr: linkedin.apply_plan(lr, body.backend, body.indexes))}

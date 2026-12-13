@@ -1,4 +1,4 @@
-"""Applying the LinkedIn plan (Mi perfil → LinkedIn) on the profile itself, with Claude in the browser.
+"""Applying the LinkedIn plan (My profile → LinkedIn) on the profile itself, with Claude in the browser.
 
 The plan and its texts come from the code (candidate.linkedin_plan, grounded on the profile and the scorecard); the
 agent only types them in. Each change's outcome is kept, so a re-run skips what is already applied.
@@ -42,12 +42,12 @@ def _save(data: dict) -> None:
 def apply_plan(lr: LiveRun, backend: agent.Backend = "chrome", indexes: list[int] | None = None) -> dict:
     plan = candidate.saved_plan("linkedin")
     if not plan or not plan.get("changes"):
-        raise AppError("Primero genera el plan de LinkedIn («Proponer cambios»)", 409)
+        raise AppError("First generate the LinkedIn plan ('Propose changes')", 409)
     data = state()
     done = {int(k) for k, v in data["applied"].items() if v["status"] in ("applied", "skipped")}
     todo = [(i, c) for i, c in enumerate(plan["changes"]) if i not in done and (indexes is None or i in indexes)]
     if not todo:
-        lr.emit("result", "No queda ningún cambio pendiente en el plan.")
+        lr.emit("result", "No pending changes are left in the plan.")
         return {"applied": 0}
     profile = candidate.load()
     url = profile.identity.linkedin if profile else ""
@@ -57,7 +57,7 @@ def apply_plan(lr: LiveRun, backend: agent.Backend = "chrome", indexes: list[int
     if backend == "agent":
         target = url or "https://www.linkedin.com/in/me/"
         cdp, _ = browser.run(lambda w: w.cdp_url_for(LINKEDIN_TAB, target), timeout=90)
-    lr.emit("info", f"{len(todo)} cambios para LinkedIn")
+    lr.emit("info", f"{len(todo)} changes for LinkedIn")
     # Editing several sections takes more steps than one form: double the per-pass budget
     report, cost = agent.run(backend, briefs.linkedin_changes(url, todo), lr, cfg.agent_model, cfg.max_budget_usd * 2, cdp)
     now = datetime.now().isoformat(timespec="seconds")
@@ -69,6 +69,6 @@ def apply_plan(lr: LiveRun, backend: agent.Backend = "chrome", indexes: list[int
                                     "cost": cost, "pending": report.pending}][-20:]
     _save(data)
     applied = sum(1 for r in report.results if r.status == "applied")
-    lr.emit("result", f"LinkedIn: {applied} de {len(todo)} cambios aplicados" + (f" · ${cost:.3f}" if cost else "")
-            + (" · exporta de nuevo el PDF para volver a puntuar el perfil" if applied else ""))
+    lr.emit("result", f"LinkedIn: {applied} of {len(todo)} changes applied" + (f" · ${cost:.3f}" if cost else "")
+            + (" · export the PDF again to re-score the profile" if applied else ""))
     return {"applied": applied, "status": report.status}

@@ -73,7 +73,7 @@ def get_portal(portal_id: str) -> Portal:
     for portal in list_portals():
         if portal.id == portal_id:
             return portal
-    raise NotFound(f"Portal no instalado: {portal_id}")
+    raise NotFound(f"Portal not installed: {portal_id}")
 
 
 def set_enabled(portal_id: str, enabled: bool) -> Portal:
@@ -84,7 +84,7 @@ def set_enabled(portal_id: str, enabled: bool) -> Portal:
         text = path.read_text(encoding="utf-8")
         match = _FRONTMATTER.match(text)
         if not match:
-            raise AppError("El SKILL.md del portal no tiene frontmatter", 422)
+            raise AppError("The portal's SKILL.md has no frontmatter", 422)
         front = match.group(1)
         value = "true" if enabled else "false"
         if re.search(r"^enabled:", front, re.M):
@@ -125,7 +125,7 @@ def build_args(portal: Portal, params: SearchParams) -> list[str]:
 
 def search(portal: Portal, params: SearchParams) -> list[dict]:
     if not portal.has_cli:
-        raise AppError(f"{portal.id} no tiene CLI (cli/src/cli.ts)", 422)
+        raise AppError(f"{portal.id} has no CLI (cli/src/cli.ts)", 422)
     cmd = [settings.bun_cmd, "run", str(portal.cli.relative_to(files.root())), *build_args(portal, params)]
     try:
         proc = subprocess.run(
@@ -138,15 +138,15 @@ def search(portal: Portal, params: SearchParams) -> list[dict]:
             timeout=settings.portal_timeout_seconds,
         )
     except FileNotFoundError as e:
-        raise AppError("No se encontró bun. Instálalo (https://bun.sh) o ajusta BUN_CMD.", 503) from e
+        raise AppError("bun not found. Install it (https://bun.sh) or set BUN_CMD.", 503) from e
     except subprocess.TimeoutExpired as e:
-        raise AppError(f"{portal.id} tardó más de {settings.portal_timeout_seconds}s", 504) from e
+        raise AppError(f"{portal.id} took more than {settings.portal_timeout_seconds}s", 504) from e
     if proc.returncode != 0:
         raise AppError(f"{portal.id}: {(proc.stderr or proc.stdout).strip()[-500:]}", 502)
     try:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError as e:
-        raise AppError(f"{portal.id} no devolvió JSON", 502) from e
+        raise AppError(f"{portal.id} did not return JSON", 502) from e
     results = data.get("results", []) if isinstance(data, dict) else data
     return [normalize(r, portal.id) for r in results if isinstance(r, dict)]
 

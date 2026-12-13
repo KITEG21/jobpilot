@@ -128,20 +128,20 @@ def import_data(source: Path, force: bool = False) -> dict:
         raise AppError(f"No existe {source}", 404)
     ws = settings.workspace_path
     if _is_workspace(ws) and not force:
-        raise AppError(f"Ya hay un workspace en {ws}. Usa --force: el actual se renombra a .bak-<fecha>.", 409)
+        raise AppError(f"There is already a workspace at {ws}. Use --force: the current one is renamed to .bak-<date>.", 409)
 
     with tempfile.TemporaryDirectory() as tmp:
         root = source
         if source.is_file():
             if not zipfile.is_zipfile(source):
-                raise AppError(f"{source} no es una carpeta ni un .zip", 400)
+                raise AppError(f"{source} is neither a folder nor a .zip", 400)
             with zipfile.ZipFile(source) as zf:
                 zf.extractall(tmp)
             root = Path(tmp)
         # An export package holds workspace/ + jobpilot.db; otherwise the root itself is the workspace
         ws_src = root / "workspace" if _is_workspace(root / "workspace") else root
         if not _is_workspace(ws_src):
-            raise AppError(f"{source} no contiene un workspace (falta CLAUDE.md o .claude/)", 400)
+            raise AppError(f"{source} does not contain a workspace (CLAUDE.md or .claude/ is missing)", 400)
 
         result: dict = {"workspace": str(ws)}
         if ws.exists():
@@ -164,7 +164,7 @@ def export_data(dest: Path) -> Path:
     """Write workspace/ + a consistent snapshot of the database to a .zip at `dest`."""
     ws = settings.workspace_path
     if not _is_workspace(ws):
-        raise AppError(f"No hay workspace en {ws}", 503)
+        raise AppError(f"No workspace at {ws}", 503)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
         for path, rel in _files(ws):

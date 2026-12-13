@@ -31,19 +31,19 @@ def _run(args: list[str], timeout: int = 120, stdin: str | None = None) -> subpr
             env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"},
         )
     except FileNotFoundError as e:
-        raise AppError(f"No se encontró Python ({settings.python_cmd}). Ajusta PYTHON_CMD en .env.", 503) from e
+        raise AppError(f"Python not found ({settings.python_cmd}). Set PYTHON_CMD in .env.", 503) from e
     except subprocess.TimeoutExpired as e:
-        raise AppError(f"{args[0]} tardó demasiado", 504) from e
+        raise AppError(f"{args[0]} took too long", 504) from e
 
 
 def _json_or_error(proc: subprocess.CompletedProcess, tool: str):
     if proc.returncode != 0:
         message = (proc.stderr or proc.stdout or "").strip()[-800:]
-        raise AppError(f"{tool} falló: {message}", 502)
+        raise AppError(f"{tool} failed: {message}", 502)
     try:
         return json.loads(proc.stdout)
     except json.JSONDecodeError as e:
-        raise AppError(f"{tool} no devolvió JSON: {proc.stdout[:300]}", 502) from e
+        raise AppError(f"{tool} did not return JSON: {proc.stdout[:300]}", 502) from e
 
 
 def _with_results_file(payload, fn):
@@ -59,7 +59,7 @@ def _with_results_file(payload, fn):
 def job_key(company: str, title: str, url: str = "") -> str:
     proc = _run(["tools/job_key.py", "--company", company, "--title", title, "--url", url])
     if proc.returncode != 0:
-        raise AppError(f"job_key.py falló: {proc.stderr.strip()}", 502)
+        raise AppError(f"job_key.py failed: {proc.stderr.strip()}", 502)
     return proc.stdout.strip()
 
 
@@ -120,7 +120,7 @@ def posting_guard(text: str) -> dict:
         path.unlink(missing_ok=True)
     out = proc.stdout
     if "--- findings ---" not in out:
-        raise AppError(f"posting_guard.py falló: {(proc.stderr or out).strip()[-500:]}", 502)
+        raise AppError(f"posting_guard.py failed: {(proc.stderr or out).strip()[-500:]}", 502)
     verdict, rest = out.split("--- findings ---", 1)
     findings_raw, _, cleaned = rest.partition("--- text ---")
     try:

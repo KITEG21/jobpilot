@@ -26,8 +26,8 @@ def root() -> Path:
     path = settings.workspace_path
     if not (path / "CLAUDE.md").is_file() or not (path / ".claude").is_dir():
         raise AppError(
-            f"No se encontró un workspace de ai-job-search en {path}. "
-            "Ajusta WORKSPACE_PATH en backend/.env y reinicia el backend.",
+            f"No ai-job-search workspace found at {path}. "
+            "Set WORKSPACE_PATH in backend/.env and restart the backend.",
             503,
         )
     return path
@@ -58,7 +58,7 @@ def resolve_inside(relative: str) -> Path:
     base = root().resolve()
     target = (base / relative).resolve()
     if base != target and base not in target.parents:
-        raise AppError("Ruta fuera del workspace", 400)
+        raise AppError("Path outside the workspace", 400)
     return target
 
 

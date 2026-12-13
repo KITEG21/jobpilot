@@ -38,7 +38,7 @@ def all_jobs() -> dict[str, dict]:
 def get(key: str) -> dict:
     job = all_jobs().get(key)
     if job is None:
-        raise NotFound("Oferta no encontrada")
+        raise NotFound("Job not found")
     return {"key": key, **job}
 
 
@@ -72,13 +72,13 @@ def query(
 
 def set_status(key: str, status: str, reason: str | None = None) -> dict:
     if status not in MANUAL_STATUSES:
-        raise AppError(f"Estado no válido: {status}", 422)
+        raise AppError(f"Invalid status: {status}", 422)
     path = files.seen_jobs_path()
     with files.workspace_lock():
         doc = json.loads(path.read_text(encoding="utf-8"))
         seen = _seen(doc)
         if key not in seen:
-            raise NotFound("Oferta no encontrada")
+            raise NotFound("Job not found")
         seen[key]["status"] = status
         if status == "skipped" and reason:
             seen[key]["skip_reason"] = reason
@@ -94,7 +94,7 @@ def set_posting_file(key: str, relative: str) -> dict:
         doc = json.loads(path.read_text(encoding="utf-8"))
         seen = _seen(doc)
         if key not in seen:
-            raise NotFound("Oferta no encontrada")
+            raise NotFound("Job not found")
         seen[key]["posting_file"] = relative
         files.write_atomic(path, json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
         return {"key": key, **seen[key]}

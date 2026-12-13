@@ -52,7 +52,7 @@ def clean_note(note: str) -> str:
 
 def update_row(row_id: int, status: str | None = None, note: str | None = None, today: date | None = None) -> dict:
     if status is not None and status not in STATUSES:
-        raise AppError(f"Estado no válido: {status}", 422)
+        raise AppError(f"Invalid status: {status}", 422)
     today = today or date.today()
     path = files.tracker_path()
     with files.workspace_lock():
@@ -63,7 +63,7 @@ def update_row(row_id: int, status: str | None = None, note: str | None = None, 
         # Data rows are single lines (line breaks are forbidden in every field); skip blank lines
         data_indexes = [i for i in range(1, len(lines)) if lines[i].strip()]
         if row_id < 0 or row_id >= len(data_indexes):
-            raise NotFound("Fila del tracker no encontrada")
+            raise NotFound("Tracker row not found")
         line_index = data_indexes[row_id]
         values = next(csv.reader([lines[line_index]]))
         values += [""] * (len(header) - len(values))

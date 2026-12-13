@@ -188,7 +188,18 @@ class ExperienceEdit(BaseModel):
                                            "terms where truthful. Same facts and numbers; may drop the least relevant ones")
 
 
+class ProjectEdit(BaseModel):
+    index: int = Field(description="Index of the project in <master_profile>.projects")
+    description: str = Field(description="The project's description in the CV's language. Same facts and numbers")
+
+
 class TailorPlan(BaseModel):
+    language: Literal["", "English", "Spanish", "Portuguese"] = Field(
+        "", description="'' keeps the master CV's language. Otherwise the CV is translated into this language: every text the "
+                        "CV shows (summary, headline, skill categories, bullets, project descriptions) must then be in it")
+    headline: str = Field("", description="The line under the name, in the CV's language; '' = the master CV's")
+    project_texts: list[ProjectEdit] = Field(default_factory=list, description="Project descriptions rewritten or translated; "
+                                                                               "projects not listed keep the master's text")
     summary: str = Field(description="Profile statement rewritten for this role: names the job function, 3-4 sentences, only true facts")
     competencies: list[Competency] = Field(description="Categories and items reordered by relevance; may add a posting term only when "
                                                        "the master profile shows the candidate has it under another name")

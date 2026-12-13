@@ -582,6 +582,13 @@ changing any number; placeholders (this CV is sent as is: when a number is missi
 Checklist: summary names the job function; the top skills match the posting's top requirements; the most relevant
 experience leads; posting keywords appear naturally; everything true; ATS-friendly.
 
+Language: the CV stays in the master CV's language unless the candidate or the posting calls for another one (English,
+Spanish or Portuguese). Then set `language` and translate EVERYTHING the CV shows into it: `summary`, `headline`, the
+skill categories and items, every bullet of every role in `experience`, and the descriptions of the projects you keep
+(`project_texts`). Keep names (people, companies, products, technologies), job titles and every number exactly as they
+are. Translating never adds or removes a fact. A CV that mixes two languages is worse than either one, so translate all of
+it or none of it; section headings follow `language` by themselves.
+
 {ACCURACY}"""
 
 
@@ -599,8 +606,18 @@ def apply_tailor(master: Profile, plan: TailorPlan) -> Profile:
     tailored.experience = order
     keep = [i for i in dict.fromkeys(plan.projects) if 0 <= i < len(master.projects)]
     tailored.projects = [master.projects[i].model_copy() for i in keep] if keep else tailored.projects
+    texts = {e.index: e.description.strip() for e in plan.project_texts if e.description.strip()}
+    if texts:
+        by_name = {p.name: i for i, p in enumerate(master.projects)}
+        for project in tailored.projects:
+            if (i := by_name.get(project.name)) in texts:
+                project.description = texts[i]
     tailored.competencies = [c for c in plan.competencies if c.category.strip() and c.items.strip()] or tailored.competencies
     tailored.summary = plan.summary.strip() or tailored.summary
+    if plan.headline.strip():
+        tailored.identity.headline = plan.headline.strip()
+    if plan.language:
+        tailored.identity.cv_language = plan.language
     return tailored
 
 
@@ -616,7 +633,8 @@ def tailor(slug: str, lr: LiveRun, provider: str | None = None) -> dict:
     a = record["analysis"]
     indexed = {"experience": [{"index": i, **e.model_dump()} for i, e in enumerate(master.experience)],
                "projects": [{"index": i, **p.model_dump()} for i, p in enumerate(master.projects)],
-               "summary": master.summary, "competencies": [c.model_dump() for c in master.competencies]}
+               "summary": master.summary, "headline": master.identity.headline, "cv_language": master.identity.cv_language,
+               "competencies": [c.model_dump() for c in master.competencies]}
     prompt = (f"<master_profile>\n{json.dumps(indexed, ensure_ascii=False, indent=1)}\n</master_profile>\n\n"
               f"POSTING ANALYSIS: {a['title']} at {a['company']}\n"
               f"Requirements: {json.dumps(a['requirements'], ensure_ascii=False)}\n"
@@ -653,14 +671,21 @@ def tailor(slug: str, lr: LiveRun, provider: str | None = None) -> dict:
     return {"slug": slug, "pdf": result["pdf"]}
 
 
-def _layout_spec(layout: TailorLayout) -> cvspec.CvSpec:
-    """The master CV's design with this posting's overrides."""
+def _layout_spec(layout: TailorLayout, tailored: Profile | None = None) -> cvspec.CvSpec:
+    """The master CV's design with this posting's overrides. The master CV's own summary and headline overrides step aside
+    when the tailored CV wrote its own, or the translated text would be replaced by the master's."""
     spec = candidate.cv_spec().model_copy(deep=True)
     if layout.max_pages:
         spec.max_pages = layout.max_pages
     if layout.font_size:
         spec.font_size = layout.font_size
     spec.hidden_sections = list(dict.fromkeys([*spec.hidden_sections, *layout.hidden_sections]))
+    master = candidate.load()
+    if tailored and master:
+        if tailored.summary.strip() != master.summary.strip():
+            spec.summary = ""
+        if tailored.identity.headline != master.identity.headline:
+            spec.headline = ""
     return spec
 
 
@@ -676,7 +701,7 @@ def _render_fitted(slug: str, tailored: Profile, layout: TailorLayout, lr: LiveR
     """Render, then shrink without AI to the page limit (the master's, or this posting's), like the CV chat."""
     from app.features.candidate.cv_chat import fit
 
-    spec = _layout_spec(layout)
+    spec = _layout_spec(layout, tailored)
     result = _render_tailored(slug, tailored, spec, lr)
     if spec.max_pages and result.get("pdf") and (result.get("pages") or 0) > spec.max_pages:
         spec, result, steps = fit(lr, spec, result, lambda run, s: _render_tailored(slug, tailored, s, run), tailored)
@@ -688,9 +713,10 @@ FEEDBACK_SYSTEM = TAILOR_SYSTEM + """
 
 You are now revising a CV you already tailored to this posting, following the candidate's feedback. Return the complete
 revised plan (indexes into <master_profile>, as before) and this CV's layout overrides. The same truth rules apply: the
-feedback can change emphasis, order, wording, length and what is left out, never the facts. If the candidate asks for
-something the profile does not support (a skill, a number, a role), say so in `reply`, suggest adding it in «Mi perfil →
-Perfil» if it is true, and do not add it. A page limit goes in layout.max_pages: the app measures the PDF and shrinks it
+feedback can change emphasis, order, wording, length, language and what is left out, never the facts. A request to put
+the CV in another language means translating all of it (see Language above), not only the summary. If the candidate asks for
+something the profile does not support (a skill, a number, a role), say so in `reply`, suggest adding it in 'My profile →
+Profile' if it is true, and do not add it. A page limit goes in layout.max_pages: the app measures the PDF and shrinks it
 automatically if needed. If the feedback is unclear, ask in `reply` and keep the plan unchanged.
 Reply in {language}."""
 
@@ -710,7 +736,8 @@ def tailor_feedback(slug: str, message: str, lr: LiveRun, provider: str | None =
     history = "\n".join(f"{m['role']}: {m['text']}" for m in t.get("feedback", [])[-10:])
     indexed = {"experience": [{"index": i, **e.model_dump()} for i, e in enumerate(master.experience)],
                "projects": [{"index": i, **p.model_dump()} for i, p in enumerate(master.projects)],
-               "summary": master.summary, "competencies": [c.model_dump() for c in master.competencies]}
+               "summary": master.summary, "headline": master.identity.headline, "cv_language": master.identity.cv_language,
+               "competencies": [c.model_dump() for c in master.competencies]}
     prompt = (f"<master_profile>\n{json.dumps(indexed, ensure_ascii=False, indent=1)}\n</master_profile>\n\n"
               f"POSTING: {a['title']} at {a['company']}\nKeywords: {', '.join(k['term'] for k in a['keywords'])}\n"
               f"Requirements: {json.dumps([r['text'] for r in a['requirements']], ensure_ascii=False)}\n\n"

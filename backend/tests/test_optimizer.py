@@ -143,6 +143,45 @@ def test_apply_tailor_keeps_every_role_and_ignores_bad_indexes():
     assert t.competencies == master.competencies and master.summary == "Old summary"
 
 
+def test_apply_tailor_translates_the_whole_cv():
+    from app.features.candidate.schemas import Identity
+    from app.features.optimizer.schemas import ProjectEdit
+
+    master = Profile(
+        identity=Identity(headline="Backend Engineer", cv_language="English"),
+        summary="Backend engineer",
+        experience=[Experience(title="Dev", company="A", start="2020", bullets=["Built APIs"])],
+        projects=[Project(name="P0", description="Billing"), Project(name="P1", description="Search")],
+    )
+    plan = TailorPlan(language="Portuguese", headline="Engenheiro Backend", summary="Engenheiro backend", competencies=[], keywords_added=[],
+                      changes=[], experience=[ExperienceEdit(index=0, bullets=["Construi APIs"])], projects=[1, 0],
+                      project_texts=[ProjectEdit(index=1, description="Busca"), ProjectEdit(index=0, description="Faturamento")])
+    t = service.apply_tailor(master, plan)
+    assert t.identity.cv_language == "Portuguese" and t.identity.headline == "Engenheiro Backend"
+    assert [(p.name, p.description) for p in t.projects] == [("P1", "Busca"), ("P0", "Faturamento")]
+    assert master.identity.cv_language == "English" and master.projects[0].description == "Billing"
+
+
+def test_master_cv_summary_override_does_not_replace_the_tailored_summary(workspace):
+    from app.features.candidate import service as candidate
+    from app.features.candidate.cvspec import CvSpec
+    from app.features.optimizer.schemas import TailorLayout
+
+    master = Profile(summary="Backend engineer", experience=[Experience(title="Dev", company="A", start="2020", bullets=["x"])])
+    candidate.save(master)
+    candidate.save_cv_spec(CvSpec(summary="Short English summary", headline="English headline"))
+    layout = TailorLayout(max_pages=None, font_size=None, hidden_sections=[])
+
+    translated = master.model_copy(deep=True)
+    translated.summary = "Engenheiro backend"
+    translated.identity.headline = "Engenheiro Backend"
+    spec = service._layout_spec(layout, translated)
+    assert spec.summary == "" and spec.headline == ""
+
+    untouched = service._layout_spec(layout, master.model_copy(deep=True))
+    assert untouched.summary == "Short English summary" and untouched.headline == "English headline"
+
+
 class _Run:
     def __init__(self):
         self.events = []

@@ -11,7 +11,7 @@ from app.core.config import settings
 
 
 def _missing_key(var: str, name: str) -> str:
-    return f"Falta la clave de {name}. Añade {var}=... a backend/.env y reinicia el backend."
+    return f"Missing {name} key. Add {var}=... to backend/.env and restart the backend."
 
 
 # --- Anthropic ---
@@ -25,7 +25,7 @@ class AnthropicProvider:
 
     def info(self) -> ProviderInfo:
         configured = bool(settings.anthropic_api_key or os.environ.get("ANTHROPIC_API_KEY"))
-        return ProviderInfo(self.id, "Claude (API de Anthropic)", "api", settings.anthropic_model, configured)
+        return ProviderInfo(self.id, "Claude (Anthropic API)", "api", settings.anthropic_model, configured)
 
     def _anthropic(self) -> anthropic.Anthropic:
         if self._client is None:
@@ -46,21 +46,21 @@ class AnthropicProvider:
             ) as stream:
                 response = stream.get_final_message()
         except anthropic.AuthenticationError as e:
-            raise AIError(f"La API de Anthropic rechazó la clave: {e.message}", 401) from e
+            raise AIError(f"The Anthropic API rejected the key: {e.message}", 401) from e
         except anthropic.RateLimitError as e:
-            raise AIError(f"Anthropic: límite de peticiones: {e.message}", 429) from e
+            raise AIError(f"Anthropic: rate limit: {e.message}", 429) from e
         except anthropic.APIStatusError as e:
             raise AIError(f"Error de Anthropic ({e.status_code}): {e.message}") from e
         except anthropic.APIConnectionError as e:
-            raise AIError(f"No se pudo conectar con Anthropic: {e}", 503) from e
+            raise AIError(f"Could not connect to Anthropic: {e}", 503) from e
         except TypeError as e:
             if "authentication method" in str(e):
                 raise AIError(_missing_key("ANTHROPIC_API_KEY", "Anthropic"), 503) from e
             raise
         if response.stop_reason == "refusal":
-            raise AIError("El modelo rechazó la petición.", 422)
+            raise AIError("The model refused the request.", 422)
         if response.stop_reason == "max_tokens":
-            raise AIError("La respuesta superó el máximo de tokens.", 422)
+            raise AIError("The response exceeded the maximum tokens.", 422)
         text = "".join(block.text for block in response.content if block.type == "text")
         return parse_output(text, schema, "Claude"), f"{response.model} · API"
 
@@ -135,24 +135,24 @@ class OpenAICompatProvider:
                 if text.strip() or reason in _BLOCKED or reason in ("length", "max_tokens"):
                     break
         except openai.AuthenticationError as e:
-            raise AIError(f"{name} rechazó la clave: {e.message}", 401) from e
+            raise AIError(f"{name} rejected the key: {e.message}", 401) from e
         except openai.PermissionDeniedError as e:
-            raise AIError(f"{name} denegó el acceso al modelo {self.model}: {e.message}", 403) from e
+            raise AIError(f"{name} denied access to the model {self.model}: {e.message}", 403) from e
         except openai.NotFoundError as e:
-            raise AIError(f"{name} no encontró el modelo «{self.model}»: {e.message}", 422) from e
+            raise AIError(f"{name} did not find the model '{self.model}': {e.message}", 422) from e
         except openai.RateLimitError as e:
-            raise AIError(f"{name}: límite de peticiones o cuota agotada: {e.message}", 429) from e
+            raise AIError(f"{name}: rate limit or quota exhausted: {e.message}", 429) from e
         except openai.APIStatusError as e:
             raise AIError(f"Error de {name} ({e.status_code}): {e.message}") from e
         except openai.APIConnectionError as e:
-            raise AIError(f"No se pudo conectar con {name}: {e}", 503) from e
+            raise AIError(f"Could not connect to {name}: {e}", 503) from e
 
         if reason == "content_filter" or (reason in _BLOCKED and not text.strip()):
-            raise AIError(f"{name} bloqueó la respuesta (motivo: {reason}). Prueba con otro proveedor.", 422)
+            raise AIError(f"{name} blocked the response (reason: {reason}). Try another provider.", 422)
         if reason in ("length", "max_tokens"):
-            raise AIError(f"{name}: la respuesta superó el máximo de tokens.", 422)
+            raise AIError(f"{name}: the response exceeded the maximum tokens.", 422)
         if not text.strip():
-            raise AIError(f"{name} ({self.model}) devolvió una respuesta vacía dos veces.", 502)
+            raise AIError(f"{name} ({self.model}) returned an empty response twice.", 502)
         return parse_output(text, schema, name), f"{response.model or self.model} · {name}"
 
 

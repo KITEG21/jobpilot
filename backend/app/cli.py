@@ -16,14 +16,14 @@ from app.workspace import bundle
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(prog="python -m app.cli", description="Importar / exportar los datos de JobPilot")
+    ap = argparse.ArgumentParser(prog="python -m app.cli", description="Import / export JobPilot data")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    imp = sub.add_parser("import", help="reemplaza el workspace (y la base de datos, si viene en el paquete)")
+    imp = sub.add_parser("import", help="replaces the workspace (and the database, if the package carries one)")
     imp.add_argument("source", type=Path, help="carpeta de un workspace ai-job-search, o un .zip exportado")
-    imp.add_argument("--force", action="store_true", help="sustituye el workspace actual (se guarda como .bak-<fecha>)")
-    exp = sub.add_parser("export", help="empaqueta workspace/ y la base de datos en un .zip")
-    exp.add_argument("dest", type=Path, nargs="?", help="ruta del .zip (por defecto, en la raíz del proyecto)")
-    sub.add_parser("init", help="crea el workspace desde engine/ si no existe")
+    imp.add_argument("--force", action="store_true", help="replaces the current workspace (kept as .bak-<date>)")
+    exp = sub.add_parser("export", help="packs workspace/ and the database into a .zip")
+    exp.add_argument("dest", type=Path, nargs="?", help="path of the .zip (by default, in the project root)")
+    sub.add_parser("init", help="creates the workspace from engine/ if it does not exist")
     args = ap.parse_args()
 
     try:
@@ -38,7 +38,7 @@ def main() -> int:
             print(f"Exportado: {bundle.export_data(dest.resolve())}")
         else:
             created = bundle.bootstrap(background=False)
-            print(f"Workspace {'creado' if created else 'ya existía'} en {settings.workspace_path}")
+            print(f"Workspace {'created' if created else 'already existed'} at {settings.workspace_path}")
     except AppError as e:
         print(f"Error: {e.message}", file=sys.stderr)
         return 1

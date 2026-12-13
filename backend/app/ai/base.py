@@ -73,4 +73,4 @@ def parse_output(text: str, schema: type[T], source: str) -> T:
         # strict=False accepts raw line breaks inside JSON strings, which some models emit
         return schema.model_validate(json.loads(extract_json(text), strict=False))
     except ValueError as e:
-        raise AIError(f"{source} no devolvió una respuesta en el formato esperado.", 502) from e
+        raise AIError(f"{source} did not return a response in the expected format.", 502) from e

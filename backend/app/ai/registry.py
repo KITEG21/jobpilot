@@ -12,10 +12,10 @@ log = logging.getLogger(__name__)
 
 # task -> (label, can it be served by an agent workflow only?)
 TASKS = {
-    "rank_triage": "Triaje de ofertas (rank)",
-    "profile_audit": "Auditoría y optimización del perfil (CV, LinkedIn, GitHub, vacantes)",
-    "form_answers": "Respuestas de formularios",
-    "agent_workflows": "Workflows del framework (/scrape, /apply, /interview…)",
+    "rank_triage": "Job triage (rank)",
+    "profile_audit": "Profile audit and optimization (CV, LinkedIn, GitHub, vacancies)",
+    "form_answers": "Form answers",
+    "agent_workflows": "Framework workflows (/scrape, /apply, /interview…)",
 }
 
 # Cheap and fast first for triage; strongest first for writing; only CLI agents run workflows
@@ -77,7 +77,7 @@ def complete_json(db: Session, task: str, system: str, prompt: str, schema: type
             # A bad request for this input fails the same everywhere only if it is ours; keep trying
             continue
     if not errors:
-        raise AIError("No hay ningún proveedor de IA configurado para esta tarea. Revisa Ajustes → IA.", 503)
+        raise AIError("No AI provider is configured for this task. Check Settings → AI.", 503)
     raise AIError(" | ".join(errors), 502)
 
 
@@ -87,4 +87,4 @@ def agent_for_workflows(db: Session, provider: str | None = None) -> CliAgent:
         p = providers.get(pid)
         if isinstance(p, CliAgent) and p.info().configured:
             return p
-    raise AIError("No hay ningún agente CLI instalado (Claude Code, Codex, OpenCode o Gemini CLI).", 503)
+    raise AIError("No CLI agent is installed (Claude Code, Codex, OpenCode or Gemini CLI).", 503)

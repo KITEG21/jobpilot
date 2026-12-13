@@ -42,7 +42,7 @@ def _run(argv: list[str], stdin: str | None, cwd: Path, timeout: int) -> subproc
             timeout=timeout,
         )
     except subprocess.TimeoutExpired as e:
-        raise AIError(f"{Path(argv[0]).stem} no respondió en {timeout}s", 504) from e
+        raise AIError(f"{Path(argv[0]).stem} did not respond within {timeout}s", 504) from e
 
 
 def _generic_prompt(command: str, arguments: str) -> str:
@@ -79,12 +79,12 @@ class CliAgent:
 
     def info(self) -> ProviderInfo:
         exe = self.exe
-        return ProviderInfo(self.id, self.label, "cli", None, exe is not None, exe or "No instalado")
+        return ProviderInfo(self.id, self.label, "cli", None, exe is not None, exe or "Not installed")
 
     def _require(self) -> str:
         exe = self.exe
         if not exe:
-            raise AIError(f"{self.label} no está instalado o no está en el PATH.", 503)
+            raise AIError(f"{self.label} is not installed or not on the PATH.", 503)
         return exe
 
     def complete_json(self, system: str, prompt: str, schema: type[T]) -> tuple[T, str]:
@@ -142,11 +142,11 @@ class ClaudeCode(CliAgent):
         except json.JSONDecodeError:
             if "permissions.allow entries" in line and "not been trusted" in line:
                 # Harmless: agent_command passes the same allowlist as --allowedTools
-                return {"kind": "info", "text": "Permisos del workspace aplicados por línea de comandos (no hace falta marcarlo como de confianza)"}
+                return {"kind": "info", "text": "Workspace permissions applied from the command line (no need to mark it as trusted)"}
             return super().format_line(line)
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init":
-            return {"kind": "info", "text": f"Sesión {event.get('session_id')} · {event.get('model')}",
+            return {"kind": "info", "text": f"Session {event.get('session_id')} · {event.get('model')}",
                     "session_id": event.get("session_id")}
         if kind == "assistant":
             parts = []

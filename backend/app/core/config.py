@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Optional: raises GitHub's API limit for the profile audit (60 -> 5000 requests/hour)
     github_token: str | None = None
     # Language of the audit's review text (drafts follow each channel's own language)
-    report_language: str = "Spanish"
+    report_language: str = "English"
 
     # --- Assisted applying (Playwright) ---
     # "chrome" uses your installed Chrome (no download); "msedge" or "" (bundled Chromium) also work

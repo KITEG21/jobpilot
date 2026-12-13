@@ -48,7 +48,7 @@ def _run_autopilot() -> None:
         if db.query(Run).filter(Run.kind == "autopilot", Run.status == "running").count():
             return
     log.info("scheduled autopilot run")
-    manager.start_task("autopilot", "Piloto automático de candidaturas (programado)", autopilot.run)
+    manager.start_task("autopilot", "Application autopilot (scheduled)", autopilot.run)
 
 
 def reschedule_autopilot() -> None:

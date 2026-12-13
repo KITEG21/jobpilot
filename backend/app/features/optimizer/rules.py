@@ -74,44 +74,44 @@ LIMITS = {"headline": 220, "about": 2600, "about_preview": 260}
 
 RULES: dict[str, tuple[str, str, str, str]] = {
     # id: (section, severity, problem, fix) - user-facing, Spanish like the rest of the UI
-    "HL-1": ("headline", "high", "El titular está vacío", "Escribe uno: el puesto que buscas, para quién trabajas y una prueba."),
+    "HL-1": ("headline", "high", "The headline is empty", "Write one: the role you want, who you work for and a proof point."),
     "HL-2": ("headline", "high", "El titular es solo un cargo y una empresa",
-             "Mantén el cargo como ancla y añade especialidad, dominio o una prueba (escala, resultado)."),
-    "HL-3": ("headline", "medium", "Ninguno de tus términos objetivo aparece en el titular",
-             "Pon uno o dos términos que buscan los reclutadores en la primera mitad."),
-    "HL-4": ("headline", "low", "El titular usa poco del espacio disponible", "Añade un segundo bloque: especialidad, stack o resultado."),
-    "HL-5": ("headline", "high", "El titular supera el límite de caracteres", "Recorta el bloque más débil."),
-    "HL-6": ("headline", "medium", "El titular usa autodescripciones vacías", "Sustituye cada adjetivo por el hecho que intenta sugerir."),
-    "HL-7": ("headline", "low", "El titular grita (mayúsculas o cadena de emojis)", "Usa mayúsculas normales y un solo separador."),
-    "AB-1": ("about", "high", "El «Acerca de» está vacío", "Escríbelo en cinco movimientos: gancho, encaje, pruebas, método y siguiente paso."),
-    "AB-2": ("about", "medium", "El «Acerca de» está en tercera persona", "Reescríbelo en primera persona."),
-    "AB-3": ("about", "high", "La vista previa (antes de «ver más») no dice nada concreto",
-             "Abre con un resultado, una cifra o el problema que resuelves; no con un saludo ni una biografía."),
-    "AB-4": ("about", "medium", "El «Acerca de» es demasiado corto para aportar pruebas", "Añade encaje, pruebas y método: varios párrafos breves."),
-    "AB-5": ("about", "high", "El «Acerca de» supera el límite de caracteres", "Recorta biografía primero; conserva las pruebas."),
-    "AB-6": ("about", "medium", "El «Acerca de» afirma sin pruebas concretas", "Añade al menos dos datos: una cifra, una escala, un artefacto con nombre."),
-    "AB-7": ("about", "low", "El «Acerca de» es un único bloque de texto", "Divídelo en párrafos cortos."),
-    "AB-8": ("about", "medium", "El «Acerca de» termina sin siguiente paso", "Cierra con una acción: cómo contactarte y qué enviarte."),
-    "AB-9": ("about", "medium", "El «Acerca de» usa autodescripciones vacías", "Quita cada adjetivo y comprueba si la frase sigue diciendo algo."),
-    "AB-10": ("about", "low", "Faltan la mayoría de tus términos objetivo en el «Acerca de»",
-              "Úsalos dentro de frases normales; no añadas una lista de palabras clave al final."),
-    "EX-1": ("experience", "high", "No se encontró ninguna experiencia", "Añade al menos el puesto actual y el anterior."),
-    "EX-2": ("experience", "high", "El puesto actual no tiene descripción", "Añade una línea de alcance y tres logros al puesto que más se lee."),
-    "EX-3": ("experience", "medium", "Puestos anteriores sin descripción", "Da a cada puesto de los últimos diez años una línea de alcance y uno o dos logros."),
-    "EX-4": ("experience", "medium", "Las viñetas describen tareas, no resultados",
-             "Empieza por el verbo de lo que cambió; luego cuánto, en qué alcance y en cuánto tiempo."),
-    "EX-5": ("experience", "medium", "Pocas viñetas tienen un resultado medible", "Al menos una de cada tres con cifra, escala o antes/después."),
-    "SK-1": ("skills", "medium", "No hay aptitudes principales fijadas", "Fija tres aptitudes principales: son las únicas que ve la mayoría."),
-    "SK-2": ("skills", "medium", "Las aptitudes principales no reflejan tus términos objetivo",
+             "Keep the job title as an anchor and add a specialty, domain or proof point (scale, result)."),
+    "HL-3": ("headline", "medium", "None of your target terms appears in the headline",
+             "Put one or two terms recruiters search for in the first half."),
+    "HL-4": ("headline", "low", "The headline uses little of the available space", "Add a second block: specialty, stack or result."),
+    "HL-5": ("headline", "high", "The headline exceeds the character limit", "Trim the weakest block."),
+    "HL-6": ("headline", "medium", "The headline uses empty self-descriptions", "Replace each adjective with the fact it tries to suggest."),
+    "HL-7": ("headline", "low", "The headline shouts (capitals or a string of emojis)", "Use normal capitalization and a single separator."),
+    "AB-1": ("about", "high", "The 'About' section is empty", "Write it in five moves: hook, fit, proof, method and next step."),
+    "AB-2": ("about", "medium", "The 'About' section is in the third person", "Rewrite it in the first person."),
+    "AB-3": ("about", "high", "The preview (before 'see more') says nothing concrete",
+             "Open with a result, a figure or the problem you solve; not with a greeting or a biography."),
+    "AB-4": ("about", "medium", "The 'About' section is too short to offer proof", "Add fit, proof and method: several short paragraphs."),
+    "AB-5": ("about", "high", "The 'About' section exceeds the character limit", "Trim biography first; keep the proof."),
+    "AB-6": ("about", "medium", "The 'About' section claims without concrete proof", "Add at least two facts: a figure, a scale, a named artifact."),
+    "AB-7": ("about", "low", "The 'About' section is a single block of text", "Split it into short paragraphs."),
+    "AB-8": ("about", "medium", "The 'About' section ends without a next step", "Close with an action: how to contact you and what to send."),
+    "AB-9": ("about", "medium", "The 'About' section uses empty self-descriptions", "Remove each adjective and check whether the sentence still says something."),
+    "AB-10": ("about", "low", "Most of your target terms are missing from the 'About' section",
+              "Use them inside normal sentences; do not add a keyword list at the end."),
+    "EX-1": ("experience", "high", "No experience was found", "Add at least the current and the previous role."),
+    "EX-2": ("experience", "high", "The current role has no description", "Add a scope line and three achievements to the most-read role."),
+    "EX-3": ("experience", "medium", "Earlier roles without a description", "Give each role of the last ten years a scope line and one or two achievements."),
+    "EX-4": ("experience", "medium", "The bullets describe tasks, not results",
+             "Start with the verb of what changed; then how much, at what scope and in how long."),
+    "EX-5": ("experience", "medium", "Few bullets have a measurable result", "At least one in three with a figure, scale or before/after."),
+    "SK-1": ("skills", "medium", "No top skills are pinned", "Pin three top skills: they are the only ones most people see."),
+    "SK-2": ("skills", "medium", "The top skills do not reflect your target terms",
              "Cambia las tres principales por las que coinciden con lo que buscan para tus puestos."),
-    "FT-1": ("featured", "high", "La sección Destacado está vacía", "Añade un proyecto o caso de estudio y una pieza que muestre criterio (post, charla)."),
-    "FT-2": ("featured", "medium", "Destacado no incluye ningún proyecto o muestra de trabajo", "Añade un proyecto, repositorio o caso de estudio."),
-    "VS-1": ("visuals", "high", "Sin foto de perfil", "Añade una foto reciente, bien iluminada, solo tú."),
-    "VS-2": ("visuals", "medium", "El banner falta o es el de por defecto", "Cámbialo: el de por defecto parece un perfil sin terminar."),
-    "VS-3": ("visuals", "low", "El banner no dice nada", "Pon una línea: qué haces o qué hacer a continuación."),
-    "CR-1": ("credibility", "low", "La URL del perfil es la de por defecto", "Reclama una URL con tu nombre en la configuración del perfil público."),
-    "CR-2": ("credibility", "medium", "Sin recomendaciones", "Pide dos a personas que vieron trabajo concreto, indicándoles el proyecto."),
-    "CR-3": ("credibility", "low", "Ninguna recomendación reciente y concreta", "Pide una del trabajo actual que nombre un proyecto y un resultado."),
+    "FT-1": ("featured", "high", "The Featured section is empty", "Add a project or case study and a piece that shows judgment (post, talk)."),
+    "FT-2": ("featured", "medium", "Featured has no project or work sample", "Add a project, repository or case study."),
+    "VS-1": ("visuals", "high", "No profile photo", "Add a recent, well-lit photo, just you."),
+    "VS-2": ("visuals", "medium", "The banner is missing or is the default one", "Change it: the default one looks like an unfinished profile."),
+    "VS-3": ("visuals", "low", "The banner says nothing", "Add a line: what you do or what to do next."),
+    "CR-1": ("credibility", "low", "The profile URL is the default one", "Claim a URL with your name in the public profile settings."),
+    "CR-2": ("credibility", "medium", "No recommendations", "Ask two people who saw concrete work, telling them the project."),
+    "CR-3": ("credibility", "low", "No recent, specific recommendation", "Ask for one from current work that names a project and a result."),
 }
 
 _HEADINGS = {
@@ -207,22 +207,22 @@ def _audit_headline(text: str, keywords: list[str]) -> list[dict]:
     if keywords and not any(has_term(text, k) for k in keywords):
         out.append(_hit("HL-3", "buscados: " + ", ".join(keywords[:8])))
     if len(text) > LIMITS["headline"]:
-        out.append(_hit("HL-5", f"{len(text)} de {LIMITS['headline']} caracteres"))
+        out.append(_hit("HL-5", f"{len(text)} de {LIMITS['headline']} characters"))
     elif len(text) < 0.4 * LIMITS["headline"]:
-        out.append(_hit("HL-4", f"{len(text)} de {LIMITS['headline']} caracteres"))
+        out.append(_hit("HL-4", f"{len(text)} de {LIMITS['headline']} characters"))
     if found := filler(text):
         out.append(_hit("HL-6", ", ".join(found)))
     letters = [c for c in text if c.isalpha()]
     emoji = sum(1 for c in text if 0x1F300 <= ord(c) <= 0x1FAFF or 0x2600 <= ord(c) <= 0x27BF)
     if (letters and sum(c.isupper() for c in letters) > 0.7 * len(letters)) or emoji > 2:
-        out.append(_hit("HL-7", "mayoría en mayúsculas o más de dos emojis"))
+        out.append(_hit("HL-7", "mostly capitals or more than two emojis"))
     return out
 
 
 def _audit_about(text: str, keywords: list[str], name: str) -> list[dict]:
     text = text.strip()
     if not text:
-        return [_hit("AB-1", "sección en blanco")]
+        return [_hit("AB-1", "blank section")]
     out = []
     words = len(text.split())
     first = name.split(" ")[0] if name else ""
@@ -237,21 +237,21 @@ def _audit_about(text: str, keywords: list[str], name: str) -> list[dict]:
     if preview.lower().startswith(GREETINGS) or not (numbers(preview) or any(has_term(preview, k) for k in keywords)):
         out.append(_hit("AB-3", f"«{preview[:90].strip()}…»"))
     if len(text) > LIMITS["about"]:
-        out.append(_hit("AB-5", f"{len(text)} de {LIMITS['about']} caracteres"))
+        out.append(_hit("AB-5", f"{len(text)} de {LIMITS['about']} characters"))
     if words < 80:
         out.append(_hit("AB-4", f"{words} palabras"))
     if len(numbers(text)) < 2:
-        out.append(_hit("AB-6", f"{len(numbers(text))} datos numéricos"))
+        out.append(_hit("AB-6", f"{len(numbers(text))} numeric facts"))
     # The PDF export loses blank lines; a long About on very few lines is one block
     if words > 100 and len([ln for ln in text.splitlines() if ln.strip()]) < 3:
         out.append(_hit("AB-7", f"{words} palabras en un bloque"))
     if not any(cue in text[-300:].lower() for cue in NEXT_STEP):
-        out.append(_hit("AB-8", "el cierre no tiene contacto ni acción"))
+        out.append(_hit("AB-8", "the closing has no contact or action"))
     if found := filler(text):
         out.append(_hit("AB-9", ", ".join(found)))
     found_kw = [k for k in keywords if has_term(text, k)]
     if keywords and len(found_kw) < len(keywords) / 2:
-        out.append(_hit("AB-10", f"{len(found_kw)} de {len(keywords)} términos"))
+        out.append(_hit("AB-10", f"{len(found_kw)} of {len(keywords)} terms"))
     return out
 
 
@@ -268,16 +268,16 @@ def _audit_experience(roles: list[dict]) -> list[dict]:
     lines = [ln for r in roles for ln in r["lines"]]
     weak = [ln for ln in lines if weak_opener(ln)]
     if weak:
-        out.append(_hit("EX-4", f"{len(weak)} de {len(lines)} líneas, p. ej. «{weak[0][:70]}»"))
+        out.append(_hit("EX-4", f"{len(weak)} of {len(lines)} lines, e.g. '{weak[0][:70]}'"))
     measured = sum(1 for ln in lines if numbers(ln))
     if lines and measured < len(lines) / 3:
-        out.append(_hit("EX-5", f"{measured} de {len(lines)} líneas con cifra"))
+        out.append(_hit("EX-5", f"{measured} of {len(lines)} lines with a figure"))
     return out
 
 
 def _audit_skills(top: list[str], keywords: list[str]) -> list[dict]:
     if not top:
-        return [_hit("SK-1", "sin aptitudes principales en la exportación")]
+        return [_hit("SK-1", "no top skills in the export")]
     if keywords and not any(has_term(" | ".join(top), k) or any(has_term(k, s) for s in top) for k in keywords):
         return [_hit("SK-2", "principales: " + ", ".join(top))]
     return []
@@ -295,7 +295,7 @@ def score_linkedin(parsed: dict, answers: dict | None, keywords: list[str], name
         found["about"] = _audit_about(parsed["about"], keywords, name)
     elif "experience" in parsed or "headline" in parsed:
         # The export always prints Summary when the About has text
-        found["about"] = [_hit("AB-1", "la exportación no tiene «Summary»")]
+        found["about"] = [_hit("AB-1", "the export has no 'Summary'")]
     if "experience" in parsed:
         found["experience"] = _audit_experience(parsed["experience"])
     if "top_skills" in parsed or "headline" in parsed:
@@ -406,43 +406,43 @@ def ats_report(text: str, source: str, keywords: list[str], pages: int | None = 
     if suffix in ("pdf", "docx"):
         check("format", "pass", "Formato que los ATS leen", suffix.upper())
     elif suffix == "tex":
-        check("format", "warn", "Se analiza el .tex, no el PDF", "Los ATS reciben el PDF compilado; analiza ese si lo tienes")
+        check("format", "warn", "The .tex is analyzed, not the PDF", "ATS systems receive the compiled PDF; analyze that one if you have it")
     else:
-        check("format", "warn", "Formato poco habitual para un CV", suffix)
-    check("text", "pass" if len(text) > 800 else "fail", "Texto extraíble", f"{len(text)} caracteres")
+        check("format", "warn", "Unusual format for a CV", suffix)
+    check("text", "pass" if len(text) > 800 else "fail", "Extractable text", f"{len(text)} characters")
     private = sum(1 for c in text if 0xE000 <= ord(c) <= 0xF8FF)
-    check("glyphs", "pass" if private < 3 else "warn", "Sin iconos de fuente",
-          f"{private} glifos de iconos (los ATS los leen como basura)" if private >= 3 else "")
+    check("glyphs", "pass" if private < 3 else "warn", "No font icons",
+          f"{private} icon glyphs (ATS systems read them as garbage)" if private >= 3 else "")
     found = _section_lines(text)
     missing = [k for k, ok in found.items() if not ok]
-    labels = {"experience": "Experiencia", "education": "Formación", "skills": "Habilidades", "summary": "Resumen"}
-    check("sections", "pass" if not missing else "warn" if missing == ["summary"] else "fail", "Secciones reconocibles",
-          "faltan o tienen un nombre no estándar: " + ", ".join(labels[m] for m in missing) if missing else "")
+    labels = {"experience": "Experience", "education": "Education", "skills": "Skills", "summary": "Summary"}
+    check("sections", "pass" if not missing else "warn" if missing == ["summary"] else "fail", "Recognizable sections",
+          "missing or with a non-standard name: " + ", ".join(labels[m] for m in missing) if missing else "")
     contact = {
         "email": bool(re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", text)),
-        "teléfono": bool(re.search(r"\+?\d[\d\s().-]{7,}\d", text)),
+        "phone": bool(re.search(r"\+?\d[\d\s().-]{7,}\d", text)),
         "LinkedIn": "linkedin.com/in/" in text.lower() or bool(re.search(r"\blinkedin\b", text, re.I)),
         "GitHub": "github.com/" in text.lower() or bool(re.search(r"\bgithub\b", text, re.I)),
     }
     lacking = [k for k, ok in contact.items() if not ok]
-    check("contact", "pass" if not lacking else "fail" if "email" in lacking else "warn", "Contacto en el cuerpo",
+    check("contact", "pass" if not lacking else "fail" if "email" in lacking else "warn", "Contact in the body",
           "falta: " + ", ".join(lacking) if lacking else "")
     formats = [name for name, rx in _DATE_FORMATS.items() if rx.search(text)]
-    check("dates", "pass" if len(formats) <= 1 else "warn", "Fechas en un único formato", ", ".join(formats))
+    check("dates", "pass" if len(formats) <= 1 else "warn", "Dates in a single format", ", ".join(formats))
     words = len(text.split())
     if pages is not None:
-        check("length", "pass" if pages <= 2 else "warn", "Longitud", f"{pages} páginas, {words} palabras")
+        check("length", "pass" if pages <= 2 else "warn", "Length", f"{pages} pages, {words} words")
     else:
         check("length", "pass" if 300 <= words <= 1100 else "warn", "Longitud", f"{words} palabras")
     bullets = [ln.strip() for ln in text.splitlines() if len(ln.strip()) > 30 and re.match(r"^[-•*·▪◦]|^\d+\.", ln.strip())]
     if not bullets:
         bullets = [ln.strip() for ln in text.splitlines() if len(ln.strip().split()) >= 8]
     weak = [b for b in bullets if weak_opener(b)]
-    check("verbs", "pass" if len(weak) <= max(1, len(bullets) // 10) else "warn", "Viñetas con verbo de logro",
-          f"{len(weak)} de {len(bullets)} empiezan con tareas, p. ej. «{weak[0][:60]}»" if weak else "")
+    check("verbs", "pass" if len(weak) <= max(1, len(bullets) // 10) else "warn", "Bullets with an achievement verb",
+          f"{len(weak)} of {len(bullets)} start with duties, e.g. '{weak[0][:60]}'" if weak else "")
     measured = sum(1 for b in bullets if numbers(b))
     check("metrics", "pass" if bullets and measured >= len(bullets) / 3 else "warn", "Resultados medibles",
-          f"{measured} de {len(bullets)} viñetas con cifra")
+          f"{measured} of {len(bullets)} bullets with a figure")
     kw = keyword_match(text, keywords)
     penalty = {"pass": 0, "warn": 6, "fail": 15}
     format_score = max(0, 100 - sum(penalty[c["status"]] for c in checks))
@@ -478,13 +478,13 @@ def score_github(data: dict, now: datetime | None = None) -> dict:
         if len(re.findall(r"(?m)^#{1,3}\s", readme)) >= 2:
             r_score += 1
         else:
-            miss("readme", "El README no tiene secciones", "Estructura: quién eres → en qué trabajas → stack → proyectos → contacto", "low")
+            miss("readme", "The README has no sections", "Structure: who you are → what you work on → stack → projects → contact", "low")
         if re.search(r"https?://", readme):
             r_score += 1
         else:
             miss("readme", "El README no enlaza nada", "Enlaza tu portafolio, LinkedIn y tus proyectos destacados", "low")
         if "is a ✨ _special_ ✨ repository" in readme or "Hi there" in readme[:80]:
-            miss("readme", "El README conserva la plantilla de GitHub", "Sustitúyela por contenido tuyo", "medium")
+            miss("readme", "The README keeps the GitHub template", "Replace it with your own content", "medium")
         else:
             r_score += 1
 
@@ -493,20 +493,20 @@ def score_github(data: dict, now: datetime | None = None) -> dict:
     if u.get("name"):
         m_score += 1
     else:
-        miss("metadata", "Sin nombre", "Pon tu nombre real", "medium")
+        miss("metadata", "No name", "Use your real name", "medium")
     if bio and len(bio) <= 160:
         m_score += 3
     else:
-        miss("metadata", "Bio vacía" if not bio else "Bio demasiado larga", "Rol + stack principal + rasgo distintivo, hasta 160 caracteres", "high")
-    for field, label, points in (("company", "empresa", 1), ("location", "ubicación", 1), ("blog", "web", 2)):
+        miss("metadata", "Empty bio" if not bio else "Bio too long", "Role + main stack + distinctive trait, up to 160 characters", "high")
+    for field, label, points in (("company", "company", 1), ("location", "location", 1), ("blog", "website", 2)):
         if u.get(field):
             m_score += points
         else:
-            miss("metadata", f"Sin {label}", f"Rellena el campo {label} del perfil", "low" if points == 1 else "medium")
+            miss("metadata", f"No {label}", f"Fill in the {label} field of the profile", "low" if points == 1 else "medium")
     if any("linkedin.com" in (s.get("url") or "") for s in data.get("social") or []) or u.get("twitter_username"):
         m_score += 2
     else:
-        miss("metadata", "No enlazas LinkedIn", "Añádelo en «Social accounts»: los perfiles se avalan entre sí", "medium")
+        miss("metadata", "You do not link LinkedIn", "Add it under 'Social accounts': profiles vouch for each other", "medium")
 
     by_name = {r["name"]: r for r in repos}
     pinned = data.get("pinned")
@@ -519,32 +519,32 @@ def score_github(data: dict, now: datetime | None = None) -> dict:
                  "high" if not pinned else "medium")
     else:
         p_score += 2
-        miss("pinned", "No se pueden leer los repos fijados", "Añade GITHUB_TOKEN a .env para comprobarlos (se evalúan tus 6 repos principales)", "low")
+        miss("pinned", "Pinned repos cannot be read", "Add GITHUB_TOKEN to .env to check them (your top 6 repos are evaluated)", "low")
     if shown:
         described = sum(1 for r in shown if r.get("description"))
         documented = sum(1 for r in shown if (data.get("readmes") or {}).get(r["name"]))
         p_score += round(3 * described / len(shown)) + round(3 * documented / len(shown))
         if described < len(shown):
-            miss("pinned", f"{len(shown) - described} repos destacados sin descripción", "Escribe una línea: qué hace y con qué", "medium")
+            miss("pinned", f"{len(shown) - described} featured repos without a description", "Write one line: what it does and with what", "medium")
         if documented < len(shown):
-            miss("pinned", f"{len(shown) - documented} repos destacados sin README", "Qué hace, stack, cómo ejecutarlo, captura o demo", "medium")
+            miss("pinned", f"{len(shown) - documented} featured repos without a README", "What it does, stack, how to run it, screenshot or demo", "medium")
 
     a_score = 0
     recent = [r for r in repos if r.get("pushed_at") and (now - datetime.fromisoformat(r["pushed_at"].replace("Z", "+00:00"))).days <= 90]
     a_score += 5 if len(recent) >= 3 else 3 if recent else 0
     if len(recent) < 3:
-        miss("activity", f"{len(recent)} repos con actividad en 90 días", "Activa «Include private contributions» o retoma un proyecto", "low")
+        miss("activity", f"{len(recent)} repos with activity in 90 days", "Turn on 'Include private contributions' or resume a project", "low")
     if len(repos) >= 6:
         a_score += 2
     top = repos[:6]
     if top and sum(1 for r in top if r.get("topics")) >= len(top) / 2:
         a_score += 2
     else:
-        miss("activity", "Tus repos principales casi no tienen topics", "Añade 3-5 topics por repo (lenguaje, framework, dominio)", "low")
+        miss("activity", "Your top repos have almost no topics", "Add 3-5 topics per repo (language, framework, domain)", "low")
     if any(r.get("homepage") for r in top):
         a_score += 1
     else:
-        miss("activity", "Ningún repo principal enlaza una demo", "Pon la URL de la demo en «homepage»", "low")
+        miss("activity", "No top repo links a demo", "Put the demo URL in 'homepage'", "low")
     scores = {"readme": min(10, r_score), "metadata": min(10, m_score), "pinned": min(10, p_score), "activity": min(10, a_score)}
     rank = {"high": 0, "medium": 1, "low": 2}
     findings.sort(key=lambda f: rank[f["severity"]])
@@ -557,7 +557,7 @@ def score_github(data: dict, now: datetime | None = None) -> dict:
 def unsupported(source: str, rewrite: str, skills: list[str] | None = None) -> list[str]:
     """Numbers (and listed skills) in `rewrite` that `source` never states: likely invented."""
     known = set(numbers(source))
-    out = [f"La cifra «{n}» no aparece en tu perfil" for n in dict.fromkeys(numbers(rewrite)) if n not in known]
+    out = [f"The figure '{n}' does not appear in your profile" for n in dict.fromkeys(numbers(rewrite)) if n not in known]
     lowered = source.lower()
-    out += [f"«{s}» no aparece en tu perfil" for s in dict.fromkeys(skills or []) if s.strip() and s.strip().lower() not in lowered]
+    out += [f"'{s}' does not appear in your profile" for s in dict.fromkeys(skills or []) if s.strip() and s.strip().lower() not in lowered]
     return out

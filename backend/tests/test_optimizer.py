@@ -113,7 +113,7 @@ def test_score_github():
 def test_unsupported_flags_new_numbers_and_skills():
     source = "Cut latency from 500ms to 200ms for 1,200 users. Skills: C#, Azure."
     assert rules.unsupported(source, "Cut latency 60% for 1200 users", ["C#", "Kubernetes"]) == [
-        "La cifra «60» no aparece en tu perfil", "«Kubernetes» no aparece en tu perfil"]
+        "The figure '60' does not appear in your profile", "'Kubernetes' does not appear in your profile"]
 
 
 def test_compute_match():
@@ -225,7 +225,7 @@ def test_analyze_then_tailor_writes_a_separate_cv_and_flags_invented_facts(works
     assert t["tex"] == f"cv/tailored/{rec['slug']}.tex"
     tex = (workspace / t["tex"]).read_text(encoding="utf-8")
     assert "% my tweak" in tex and "Cut costs 45\\%" in tex
-    assert "La cifra «45» no aparece en tu perfil" in t["warnings"] and "«Kubernetes» no aparece en tu perfil" in t["warnings"]
+    assert "The figure '45' does not appear in your profile" in t["warnings"] and "'Kubernetes' does not appear in your profile" in t["warnings"]
     # The master CV and the profile are untouched
     assert "Cut costs 45" not in (workspace / "cv" / "main_example.tex").read_text(encoding="utf-8")
     assert candidate.load().experience[0].bullets == ["Built billing APIs in C#", "Cut costs 30%"]
@@ -279,5 +279,5 @@ def test_feedback_on_a_tailored_cv_then_undo(workspace, monkeypatch):
     service.tailor_undo(slug, _Run())
     t = service.get_job(slug)["tailored"]
     assert t["profile"]["experience"][0]["bullets"][0] == "Built billing APIs in C#" and t["layout"]["max_pages"] is None
-    assert t["feedback"][-1]["text"] == "He deshecho el último cambio." and not service.get_job(slug)["can_undo"]
+    assert t["feedback"][-1]["text"] == "I have undone the last change." and not service.get_job(slug)["can_undo"]
     assert "Automated reports" in (workspace / t["tex"]).read_text(encoding="utf-8")

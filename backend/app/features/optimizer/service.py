@@ -149,7 +149,7 @@ ATS:
 def _cv_source(db: Session, cv_file: str | None) -> tuple[str, str, int | None]:
     relative = cv_file or candidate.status().get("cv_pdf") or audit.get_inputs(db).cv_file
     if not relative:
-        raise AppError("No hay CV: genera el CV maestro o elige uno en «Auditoría»", 409)
+        raise AppError("No CV: generate the master CV or choose one in 'Audit'", 409)
     path = files.resolve_inside(relative)
     if not path.is_file():
         raise AppError(f"No se encuentra {relative}", 404)
@@ -195,23 +195,23 @@ def _same(a: str, b: str) -> bool:
 def apply_bullet(role: str, current: str, improved: str) -> dict:
     """Replace one experience bullet of the profile (the source of truth) with a reviewed rewrite."""
     if re.search(r"\[[^\]]*\]", improved):
-        raise AppError("Completa o quita los marcadores [..] antes de aplicarlo", 422)
+        raise AppError("Fill in or remove the [..] placeholders before applying it", 422)
     profile = candidate.load()
     if not profile:
-        raise AppError("Genera o rellena primero tu perfil", 409)
+        raise AppError("Generate or fill in your profile first", 409)
     for exp in profile.experience:
         for i, bullet in enumerate(exp.bullets):
             if _same(bullet, current) and (not role or _same(role, f"{exp.title} - {exp.company}") or exp.company.lower() in role.lower()):
                 exp.bullets[i] = improved.strip()
                 candidate.save(profile)
                 return {"applied": True, "role": f"{exp.title} - {exp.company}"}
-    raise AppError("Esa viñeta ya no está en tu perfil (¿la editaste?). Cópiala a mano.", 409)
+    raise AppError("That bullet is no longer in your profile (did you edit it?). Copy it by hand.", 409)
 
 
 def apply_skills(competencies: list[Competency]) -> dict:
     profile = candidate.load()
     if not profile:
-        raise AppError("Genera o rellena primero tu perfil", 409)
+        raise AppError("Generate or fill in your profile first", 409)
     profile.competencies = [c for c in competencies if c.category.strip() and c.items.strip()]
     candidate.save(profile)
     return {"applied": True}
@@ -251,7 +251,7 @@ def save_linkedin_answers(answers: dict) -> dict:
 def _linkedin_parsed(db: Session) -> tuple[dict, str]:
     relative = audit.get_inputs(db).linkedin_file
     if not relative:
-        raise AppError("Sube primero el PDF de LinkedIn (Perfil → Más → Guardar en PDF) en «Auditoría»", 409)
+        raise AppError("Upload your LinkedIn PDF first (Profile → More → Save to PDF) in 'Audit'", 409)
     path = files.resolve_inside(relative)
     if not path.is_file():
         raise AppError(f"No se encuentra {relative}", 404)
@@ -323,7 +323,7 @@ A profile is skimmed in ten seconds: scannable over comprehensive, every field f
 def github_plan(db: Session, provider: str | None = None) -> dict:
     username = audit.get_inputs(db).github
     if not username:
-        raise AppError("Indica tu usuario de GitHub en «Auditoría»", 409)
+        raise AppError("Enter your GitHub username in 'Audit'", 409)
     data = importers.github_data(username)
     score = rules.score_github(data)
     prompt = (f"{_targets_text(db)}\n\nAUTOMATED SCORECARD: {json.dumps(score, ensure_ascii=False)}\n\n"
@@ -332,7 +332,7 @@ def github_plan(db: Session, provider: str | None = None) -> dict:
     names = {r["name"] for r in data["repos"]}
     plan.pinned = [p for p in plan.pinned if p.repo in names][:6]
     plan.repo_fixes = [r for r in plan.repo_fixes if r.repo in names]
-    warnings = [] if len(plan.bio) <= 160 else [f"La bio propuesta tiene {len(plan.bio)} caracteres (máximo 160)"]
+    warnings = [] if len(plan.bio) <= 160 else [f"The proposed bio has {len(plan.bio)} characters (maximum 160)"]
     master = _master_text() + "\n" + importers.github_text(data)
     warnings += rules.unsupported(master, plan.bio + "\n" + plan.readme)
     return _save(_dir() / "github_plan.json", {"created_at": _now(), "model": model, "username": username, "score": score,
@@ -403,7 +403,7 @@ def case_study(db: Session, project: str, repo_url: str = "", notes: str = "", p
     if repo:
         parts.append(f"<untrusted_repository url=\"{url}\">\n{repo}\n</untrusted_repository>")
     if len(parts) == 1:
-        raise AppError("No hay datos de ese proyecto: añádelo a tu perfil, indica su repositorio o escribe notas", 422)
+        raise AppError("No data for that project: add it to your profile, give its repository or write notes", 422)
     study, model = registry.complete_json(db, TASK, f"{CASE_SYSTEM}\n\n{_language()}\n\n{_candidate_context()}", "\n\n".join(parts),
                                           CaseStudy, provider)
     slug = slugify(project)
@@ -414,7 +414,7 @@ def case_study(db: Session, project: str, repo_url: str = "", notes: str = "", p
 
 
 def case_study_md(s: CaseStudy) -> str:
-    facts = [("Rol", s.role), ("Contexto", s.context), ("Duración", s.timeline), ("Equipo", s.team), ("Stack", s.stack), ("Impacto", s.impact)]
+    facts = [("Role", s.role), ("Context", s.context), ("Duration", s.timeline), ("Team", s.team), ("Stack", s.stack), ("Impact", s.impact)]
     out = [f"# {s.title}", "", *(f"- **{k}:** {v}" for k, v in facts if v.strip()), "", "## Overview", s.overview, "",
            "## Problem", s.problem, "", "## Approach", s.approach, ""]
     if s.architecture.strip():
@@ -487,17 +487,17 @@ def compute_match(requirements: list[dict]) -> dict:
         score = req["pct"] if req["pct"] is not None else pref["pct"] or 0
     critical = [r["text"] for r in requirements if r["gap"] == "critical"]
     if critical:
-        band, label = "dealbreaker", "Tiene un requisito eliminatorio: revísalo antes de invertir tiempo"
+        band, label = "dealbreaker", "Has a dealbreaker requirement: check it before investing time"
     elif score >= 90:
-        band, label = "overqualified", "Sobrecualificado: puede verse como riesgo de rotación"
+        band, label = "overqualified", "Overqualified: may be seen as a retention risk"
     elif score >= 75:
         band, label = "excellent", "Encaje excelente: aplica cuanto antes"
     elif score >= 60:
-        band, label = "good", "Buen encaje: aplica con una carta sólida"
+        band, label = "good", "Good fit: apply with a solid cover letter"
     elif score >= 50:
         band, label = "stretch", "Reto: aplica solo si te motiva mucho"
     else:
-        band, label = "low", "Encaje bajo: mejor no, salvo que sea tu empresa soñada"
+        band, label = "low", "Low fit: better not, unless it is your dream company"
     return {"score": score, "required": req, "preferred": pref, "band": band, "label": label, "critical": critical}
 
 
@@ -513,10 +513,10 @@ def _posting(job_key: str | None, url: str | None, text: str | None) -> tuple[st
     elif url:
         job = {"url": url.strip()}
     else:
-        raise AppError("Elige una oferta, pega su URL o su texto", 422)
+        raise AppError("Choose a job, paste its URL or its text", 422)
     body, error = fetch_posting(job)
     if body is None:
-        raise AppError(f"No se pudo leer la oferta ({error}). Pega su texto.", 422)
+        raise AppError(f"Could not read the posting ({error}). Paste its text.", 422)
     return body, job
 
 
@@ -553,7 +553,7 @@ def list_jobs() -> list[dict]:
 def get_job(slug: str) -> dict:
     data = _load(_job_path(slug))
     if not data:
-        raise AppError("Análisis no encontrado", 404)
+        raise AppError("Analysis not found", 404)
     out = {k: v for k, v in data.items() if k not in ("posting", "tailored_history")}
     out["can_undo"] = bool(data.get("tailored_history"))
     return out
@@ -561,7 +561,7 @@ def get_job(slug: str) -> dict:
 
 def _job_path(slug: str) -> Path:
     if not re.fullmatch(r"[a-z0-9-]+", slug):
-        raise AppError("Identificador no válido", 400)
+        raise AppError("Invalid identifier", 400)
     return _dir("jobs") / f"{slug}.json"
 
 
@@ -626,10 +626,10 @@ def tailor(slug: str, lr: LiveRun, provider: str | None = None) -> dict:
 
     record = _load(_job_path(slug))
     if not record:
-        raise AppError("Análisis no encontrado", 404)
+        raise AppError("Analysis not found", 404)
     master = candidate.load()
     if not master:
-        raise AppError("Genera o rellena primero tu perfil: el CV adaptado parte de él", 409)
+        raise AppError("Generate or fill in your profile first: the tailored CV starts from it", 409)
     a = record["analysis"]
     indexed = {"experience": [{"index": i, **e.model_dump()} for i, e in enumerate(master.experience)],
                "projects": [{"index": i, **p.model_dump()} for i, p in enumerate(master.projects)],
@@ -641,7 +641,7 @@ def tailor(slug: str, lr: LiveRun, provider: str | None = None) -> dict:
               f"Keywords: {', '.join(k['term'] for k in a['keywords'])}\n"
               f"Lead with: {'; '.join(a['experience_order'])}\n\n"
               f"<untrusted_posting>\n{record.get('posting', '')[:8000]}\n</untrusted_posting>")
-    lr.emit("info", f"Adaptando el CV a {a['title']} · {a['company']}…")
+    lr.emit("info", f"Tailoring the CV to {a['title']} · {a['company']}…")
     style = audit._read(".claude/skills/job-application-assistant/03-writing-style.md")
     with SessionLocal() as db:
         plan, model = registry.complete_json(db, TASK, f"{TAILOR_SYSTEM}\n\n=== Writing style ===\n{style}", prompt, TailorPlan, provider)
@@ -654,7 +654,7 @@ def tailor(slug: str, lr: LiveRun, provider: str | None = None) -> dict:
     terms = [k["term"] for k in a["keywords"]]
     layout = TailorLayout(max_pages=None, font_size=None, hidden_sections=[])
     spec, result, fitted = _render_fitted(slug, tailored, layout, lr)
-    lr.emit("text", f"Escrito {result['tex']}; el CV maestro no se ha tocado")
+    lr.emit("text", f"Written {result['tex']}; the master CV was not touched")
     record["tailored"] = {
         "created_at": _now(), "model": model, "tex": result["tex"], "pdf": result["pdf"], "pages": result.get("pages"),
         "plan": plan.model_dump(), "layout": layout.model_dump(), "fit": fitted, "warnings": warnings,
@@ -666,8 +666,8 @@ def tailor(slug: str, lr: LiveRun, provider: str | None = None) -> dict:
     record.pop("tailored_history", None)
     _save(_job_path(slug), record)
     before, after = record["tailored"]["keywords_before"]["score"], record["tailored"]["keywords_after"]["score"]
-    lr.emit("result", f"CV adaptado ({model}): palabras clave {before}% → {after}%" + (" · PDF compilado" if result["pdf"] else "")
-            + (f" · {len(warnings)} avisos de veracidad" if warnings else ""))
+    lr.emit("result", f"Tailored CV ({model}): keywords {before}% → {after}%" + (" · PDF compiled" if result["pdf"] else "")
+            + (f" · {len(warnings)} truthfulness warnings" if warnings else ""))
     return {"slug": slug, "pdf": result["pdf"]}
 
 
@@ -727,10 +727,10 @@ def tailor_feedback(slug: str, message: str, lr: LiveRun, provider: str | None =
 
     record = _load(_job_path(slug))
     if not record or not record.get("tailored"):
-        raise AppError("Primero genera el CV adaptado a esta vacante", 409)
+        raise AppError("First generate the CV tailored to this vacancy", 409)
     master = candidate.load()
     if not master:
-        raise AppError("Genera o rellena primero tu perfil", 409)
+        raise AppError("Generate or fill in your profile first", 409)
     t = record["tailored"]
     a = record["analysis"]
     history = "\n".join(f"{m['role']}: {m['text']}" for m in t.get("feedback", [])[-10:])
@@ -744,7 +744,7 @@ def tailor_feedback(slug: str, message: str, lr: LiveRun, provider: str | None =
               f"CURRENT PLAN: {json.dumps(t['plan'], ensure_ascii=False)}\n"
               f"CURRENT LAYOUT: {json.dumps(t.get('layout') or {}, ensure_ascii=False)} · the CV has {t.get('pages') or '?'} pages\n\n"
               f"FEEDBACK SO FAR:\n{history or '(none)'}\n\nCANDIDATE: {message}")
-    lr.emit("info", "Revisando el CV con tu feedback…")
+    lr.emit("info", "Reviewing the CV with your feedback…")
     style = audit._read(".claude/skills/job-application-assistant/03-writing-style.md")
     with SessionLocal() as db:
         reply, model = registry.complete_json(
@@ -768,11 +768,11 @@ def tailor_feedback(slug: str, message: str, lr: LiveRun, provider: str | None =
     if not result.get("pdf"):
         # Back to the previous version: its .tex and PDF
         _render_fitted(slug, Profile.model_validate(t["profile"]), TailorLayout.model_validate(t.get("layout") or {}), lr)
-        entry["text"] += " — No compiló con ese cambio, así que lo he deshecho."
+        entry["text"] += " — It did not compile with that change, so I have undone it."
         entry["changes"] = []
         t["feedback"] = [*feedback, entry]
         _save(_job_path(slug), record)
-        lr.emit("error", "El CV no compiló con ese cambio: se mantiene la versión anterior")
+        lr.emit("error", "The CV did not compile with that change: the previous version is kept")
         return {"changed": False}
     previous = {k: v for k, v in t.items() if k != "feedback"}
     record["tailored_history"] = [*record.get("tailored_history", []), previous][-10:]
@@ -782,7 +782,7 @@ def tailor_feedback(slug: str, message: str, lr: LiveRun, provider: str | None =
              fit=fitted, warnings=warnings, profile=tailored.model_dump(), created_at=_now(),
              keywords_after=rules.keyword_match(render.profile_md(tailored), terms), feedback=[*feedback, entry])
     _save(_job_path(slug), record)
-    lr.emit("result", f"{reply.reply} ({result.get('pages')} páginas)")
+    lr.emit("result", f"{reply.reply} ({result.get('pages')} pages)")
     return {"changed": True, "pages": result.get("pages")}
 
 
@@ -790,15 +790,15 @@ def tailor_undo(slug: str, lr: LiveRun) -> dict:
     record = _load(_job_path(slug))
     history = (record or {}).get("tailored_history") or []
     if not history:
-        raise AppError("No hay cambios que deshacer en este CV", 409)
+        raise AppError("No changes to undo in this CV", 409)
     previous = history.pop()
     _render_fitted(slug, Profile.model_validate(previous["profile"]), TailorLayout.model_validate(previous.get("layout") or {}), lr)
     feedback = record["tailored"].get("feedback", [])
-    record["tailored"] = {**previous, "feedback": [*feedback, {"role": "assistant", "text": "He deshecho el último cambio.",
+    record["tailored"] = {**previous, "feedback": [*feedback, {"role": "assistant", "text": "I have undone the last change.",
                                                              "pages": previous.get("pages"), "at": _now()}]}
     record["tailored_history"] = history
     _save(_job_path(slug), record)
-    lr.emit("result", f"Cambio deshecho ({previous.get('pages')} páginas)")
+    lr.emit("result", f"Change undone ({previous.get('pages')} pages)")
     return {"pages": previous.get("pages")}
 
 

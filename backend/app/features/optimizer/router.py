@@ -26,7 +26,7 @@ class CvIn(Run):
 def get_cv_review():
     review = service.saved_cv_review()
     if review is None:
-        raise NotFound("Sin análisis todavía")
+        raise NotFound("No analysis yet")
     return review
 
 
@@ -88,7 +88,7 @@ def linkedin_answers(body: Answers, db: Session = Depends(get_db)):
 def get_github_plan():
     plan = service.saved_github_plan()
     if plan is None:
-        raise NotFound("Sin plan todavía")
+        raise NotFound("No plan yet")
     return plan
 
 
@@ -164,7 +164,7 @@ def tailor_feedback(slug: str, body: FeedbackIn):
     """The candidate's feedback on the CV tailored to this posting ("una sola página", "destaca Python"…)."""
     message = body.message.strip()[:2000]
     if not message:
-        raise AppError("Escribe qué quieres cambiar de este CV", 422)
+        raise AppError("Write what you want to change in this CV", 422)
     service.get_job(slug)
     return {"run_id": manager.start_task("profile", f"CV adaptado: {message[:50]}",
                                          lambda lr: service.tailor_feedback(slug, message, lr, body.provider))}
@@ -179,4 +179,4 @@ def tailor_undo(slug: str):
 @router.post("/jobs/{slug}/tailor")
 def tailor(slug: str, body: Run):
     service.get_job(slug)  # 404 before starting a run
-    return {"run_id": manager.start_task("profile", "Adaptar el CV a la vacante", lambda lr: service.tailor(slug, lr, body.provider))}
+    return {"run_id": manager.start_task("profile", "Tailor the CV to the vacancy", lambda lr: service.tailor(slug, lr, body.provider))}

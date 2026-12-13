@@ -15,7 +15,7 @@ from app.core.errors import AppError, NotFound
 from app.features.runs import manager
 from app.workspace import files, tracker
 
-DOCS = {"cv": ("cv_file", "CV"), "cover": ("cover_letter_file", "Carta de presentación")}
+DOCS = {"cv": ("cv_file", "CV"), "cover": ("cover_letter_file", "Cover letter")}
 VERSION_FORMAT = "%Y%m%d-%H%M%S"
 # Redraft runs per tracker row, so the UI can pick a running one up again after closing the dialog
 _active: dict[int, int] = {}
@@ -24,7 +24,7 @@ _active: dict[int, int] = {}
 def _row(row_id: int) -> dict:
     rows = tracker.read_rows()
     if not 0 <= row_id < len(rows):
-        raise NotFound("Fila del tracker no encontrada")
+        raise NotFound("Tracker row not found")
     return rows[row_id]
 
 
@@ -109,7 +109,7 @@ def _sources(row: dict, docs: str) -> list[tuple[str, Path]]:
     for doc in wanted:
         rel = row.get(DOCS[doc][0])
         if not rel:
-            raise AppError(f"Esta aplicación no tiene {DOCS[doc][1].lower()}: prepárala antes con /apply", 409)
+            raise AppError(f"This application has no {DOCS[doc][1].lower()}: prepare it first with /apply", 409)
         out.append((doc, files.resolve_inside(rel)))
     return out
 
@@ -118,7 +118,7 @@ def redraft(db: Session, row_id: int, docs: str, instructions: str, review: bool
     if docs not in ("cv", "cover", "both"):
         raise AppError("docs debe ser cv, cover o both", 422)
     if _running(row_id):
-        raise AppError("Ya se están regenerando los documentos de esta aplicación", 409)
+        raise AppError("This application's documents are already being regenerated", 409)
     row = _row(row_id)
     sources = _sources(row, docs)
     agent = registry.agent_for_workflows(db, provider)
@@ -140,12 +140,12 @@ def restore(row_id: int, doc: str, version: str) -> dict:
     if doc not in DOCS:
         raise AppError("doc debe ser cv o cover", 422)
     if _running(row_id):
-        raise AppError("Espera a que termine la regeneración en curso", 409)
+        raise AppError("Wait for the current regeneration to finish", 409)
     [(_, source)] = _sources(_row(row_id), doc)
     folder = _versions_dir(source)
     saved = [p for p in folder.glob(f"{version}.*")] if folder.is_dir() and version.replace("-", "").isdigit() else []
     if not saved:
-        raise NotFound("Versión no encontrada")
+        raise NotFound("Version not found")
     snapshot(source)
     for p in saved:
         shutil.copy2(p, source.with_suffix(p.suffix))

@@ -155,7 +155,7 @@ def generate(db: Session, lr: LiveRun, use_channels: bool = True) -> dict:
         f"<master_cv>\n{importers._tex_text(texts['cv'])[:16000]}\n</master_cv>",
     ]
     if use_channels:
-        lr.emit("info", "Leyendo CV, LinkedIn, GitHub y portafolio…")
+        lr.emit("info", "Reading CV, LinkedIn, GitHub and portfolio…")
         for ch in _channels(db):
             if ch.available:
                 parts.append(f"<{ch.channel}>\n{ch.text}\n</{ch.channel}>")
@@ -164,7 +164,7 @@ def generate(db: Session, lr: LiveRun, use_channels: bool = True) -> dict:
                 lr.emit("text", f"{ch.channel}: {ch.error}")
     if current:
         parts.append(f"<current_profile>\n{current.model_dump_json(indent=1)}\n</current_profile>")
-    lr.emit("info", "Construyendo el perfil con la IA…")
+    lr.emit("info", "Building the profile with the AI…")
     profile, model = registry.complete_json(db, "profile_audit", SYSTEM, "\n\n".join(parts), Profile)
     save(profile)
     if not use_channels:
@@ -172,8 +172,8 @@ def generate(db: Session, lr: LiveRun, use_channels: bool = True) -> dict:
         state = _state()
         state["applied"] = {k: _hash(v) for k, v in _engine_texts().items()}
         _save_state(state)
-    lr.emit("result", f"Perfil generado con {model}: {len(profile.experience)} experiencias, {len(profile.projects)} proyectos, "
-                      f"{len(profile.sections)} secciones. Revísalo y pulsa «Aplicar al motor».")
+    lr.emit("result", f"Profile generated with {model}: {len(profile.experience)} experiences, {len(profile.projects)} projects, "
+                      f"{len(profile.sections)} sections. Review it and click 'Apply to the engine'.")
     return {"model": model}
 
 
@@ -183,11 +183,11 @@ def generate(db: Session, lr: LiveRun, use_channels: bool = True) -> dict:
 def apply(lr: LiveRun) -> dict:
     profile = load()
     if not profile:
-        raise AppError("Todavía no hay perfil: genéralo o rellénalo primero", 409)
+        raise AppError("There is no profile yet: generate it or fill it in first", 409)
     root = files.root()
     paths = [root / PROFILE_MD, root / CLAUDE_MD, root / MASTER_CV, (root / MASTER_CV).with_suffix(".pdf")]
     stamp = _keep(*paths)
-    lr.emit("info", f"Copia de seguridad de los archivos actuales en profile/.versions/{stamp}")
+    lr.emit("info", f"Backup of the current files in profile/.versions/{stamp}")
 
     old_md = _read(PROFILE_MD)
     front = old_md.split("---", 2)
@@ -206,11 +206,11 @@ def apply(lr: LiveRun) -> dict:
     state["applied"] = {k: _hash(v) for k, v in _engine_texts().items()}
     state["applied_at"] = datetime.now().isoformat(timespec="seconds")
     _save_state(state)
-    lr.emit("result", "Perfil aplicado al motor." + (" CV maestro compilado." if pdf else " El CV no compiló: revisa el registro."))
+    lr.emit("result", "Profile applied to the engine." + (" Master CV compiled." if pdf else " The CV did not compile: check the log."))
     return {"backup": stamp, "pdf": pdf}
 
 
-# --- the CV's design (Mi perfil → CV chat) ---
+# --- the CV's design (My profile → CV chat) ---
 
 
 def cv_spec() -> cvspec.CvSpec:
@@ -261,7 +261,7 @@ def render_cv(lr: LiveRun, spec: cvspec.CvSpec | None = None) -> dict:
     """Regenerate and compile only the master CV (and CLAUDE.md's CV preferences) for a spec; the profile files stay."""
     profile = load()
     if not profile:
-        raise AppError("Todavía no hay perfil: genéralo o rellénalo primero", 409)
+        raise AppError("There is no profile yet: generate it or fill it in first", 409)
     spec = spec or cv_spec()
     root = files.root()
     (root / MASTER_CV).parent.mkdir(parents=True, exist_ok=True)
@@ -293,10 +293,10 @@ def compile_tex(relative: str, lr: LiveRun) -> str | None:
             cwd=cv_dir, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240,
         )
     except FileNotFoundError:
-        lr.emit("error", "No se encontró lualatex (MiKTeX o TeX Live). El .tex se actualizó; compílalo cuando lo instales.")
+        lr.emit("error", "lualatex not found (MiKTeX or TeX Live). The .tex was updated; compile it once you install it.")
         return None
     except subprocess.TimeoutExpired:
-        lr.emit("error", "lualatex tardó demasiado")
+        lr.emit("error", "lualatex took too long")
         return None
     finally:
         for ext in LATEX_LEFTOVERS:
@@ -304,7 +304,7 @@ def compile_tex(relative: str, lr: LiveRun) -> str | None:
     pdf = cv_dir / Path(name).with_suffix(".pdf")
     if proc.returncode != 0 or not pdf.is_file():
         errors = [line for line in proc.stdout.splitlines() if line.startswith("!") or "Error" in line][:8]
-        lr.emit("error", "lualatex falló:\n" + "\n".join(errors or proc.stdout.splitlines()[-15:]))
+        lr.emit("error", "lualatex failed:\n" + "\n".join(errors or proc.stdout.splitlines()[-15:]))
         return None
     return str(pdf.relative_to(files.root())).replace("\\", "/")
 
@@ -325,7 +325,7 @@ Write proposed texts in the channel's current language unless the profile's CV l
 def _plan(db: Session, channel: str, schema: type[BaseModel], instructions: str) -> BaseModel:
     profile = load()
     if not profile:
-        raise AppError("Genera o rellena primero tu perfil", 409)
+        raise AppError("Generate or fill in your profile first", 409)
     found = next((ch for ch in _channels(db) if ch.channel == channel), None)
     text = found.text if found and found.available else ""
     prompt = (f"<profile>\n{profile.model_dump_json(indent=1)}\n</profile>\n\n"

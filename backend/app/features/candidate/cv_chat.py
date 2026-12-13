@@ -32,7 +32,7 @@ class CvChatReply(BaseModel):
     spec: CvSpec = Field(description="The complete new spec; the current one unchanged when you only answer or ask")
     changes: list[str] = Field(description="One line per change made; empty when none")
     suggestions: list[str] = Field(description="2-4 next requests the candidate could make, in their voice and language, "
-                                               "short (e.g. 'Quita la sección de referencias')")
+                                               "short (e.g. 'Remove the references section')")
 
 
 SYSTEM = """You are a CV designer and editor. The candidate's master CV is generated (moderncv LaTeX) from their profile and
@@ -43,7 +43,7 @@ roles), the number of projects, and CV-only rewordings of the summary, the headl
 Rules:
 - Facts come from the profile only. Rewordings keep every fact and number (shorter, clearer, stronger verbs are fine);
   never add a metric, tool, employer, title or date. If the candidate wants content the profile lacks, say they must add
-  it in «Mi perfil → Perfil» first, and change nothing for it.
+  it in 'My profile → Profile' first, and change nothing for it.
 - `rewrites[].original` must be a bullet copied exactly from the profile. `hidden_roles` uses the 'Title - Company'
   labels shown below; `hidden_projects` the project names.
 - Page limit: set max_pages. You may also decide what goes first (hide an old, irrelevant role; fewer bullets on older
@@ -52,7 +52,7 @@ Rules:
 - Recruiter good practice: 1 page for under ~10 years of experience is a sound choice; reverse-chronological; recent
   roles with 3-5 result bullets; older roles compressed; no references section needed.
 - If the request is ambiguous or would hurt the CV, ask or advise in `reply` and keep the spec unchanged.
-- Changing the CV's language means translating the profile: say it is done in «Mi perfil → Perfil» (CV language).
+- Changing the CV's language means translating the profile: say it is done in 'My profile → Profile' (CV language).
 - Preferences you cannot express with the other fields (e.g. 'start every bullet with the result') go in `notes`: the
   agents that write tailored CVs follow them.
 Reply in {language}."""
@@ -112,7 +112,7 @@ def _warnings(profile: Profile, spec: CvSpec) -> list[str]:
 
 
 def _render(lr: LiveRun, spec: CvSpec) -> dict:
-    lr.emit("info", "Compilando el CV…")
+    lr.emit("info", "Compiling the CV…")
     return candidate.render_cv(lr, spec)
 
 
@@ -134,7 +134,7 @@ def fit(lr: LiveRun, spec: CvSpec, result: dict, render: Callable[[LiveRun, CvSp
         if profile and cvspec.render_tex(profile, trial, existing) == cvspec.render_tex(profile, spec, existing):
             spec = trial
             continue
-        lr.emit("text", f"No cabe en {spec.max_pages} ({result['pages']} páginas): {label.lower()}")
+        lr.emit("text", f"Does not fit in {spec.max_pages} ({result['pages']} pages): {label.lower()}")
         attempt = render(lr, trial)
         if not attempt.get("pdf"):
             continue
@@ -146,7 +146,7 @@ def fit(lr: LiveRun, spec: CvSpec, result: dict, render: Callable[[LiveRun, CvSp
 def chat(message: str, lr: LiveRun, provider: str | None = None) -> dict:
     profile = candidate.load()
     if not profile:
-        raise AppError("Genera o rellena primero tu perfil: el CV sale de él", 409)
+        raise AppError("Generate or fill in your profile first: the CV is built from it", 409)
     current = candidate.cv_spec()
     status = candidate.status()
     messages = _messages()
@@ -157,7 +157,7 @@ def chat(message: str, lr: LiveRun, provider: str | None = None) -> dict:
         f"CURRENT CV: {status.get('cv_pages') or '?'} pages; layout problems: {status.get('cv_layout') or 'none detected'}\n\n"
         f"CONVERSATION SO FAR:\n{history or '(none)'}\n\nCANDIDATE: {message}"
     )
-    lr.emit("info", "Interpretando tu petición…")
+    lr.emit("info", "Interpreting your request…")
     with SessionLocal() as db:
         reply, model = registry.complete_json(db, "profile_audit", SYSTEM.replace("{language}", settings.report_language),
                                               prompt, CvChatReply, provider)
@@ -175,7 +175,7 @@ def chat(message: str, lr: LiveRun, provider: str | None = None) -> dict:
     result = _render(lr, spec)
     if not result.get("pdf"):
         _render(lr, current)
-        entry["text"] += " — No compiló con ese cambio, así que lo he deshecho."
+        entry["text"] += " — It did not compile with that change, so I have undone it."
         entry["changes"] = []
         entry.pop("spec_before")
         spec = current
@@ -183,14 +183,14 @@ def chat(message: str, lr: LiveRun, provider: str | None = None) -> dict:
         spec, result, steps = fit(lr, spec, result)
         entry["fit"] = steps
         if result["pages"] > spec.max_pages:
-            entry["text"] += (f" — Aun reduciendo ({len(steps)} pasos) ocupa {result['pages']} páginas: dime qué experiencias o "
-                              "proyectos quitar.")
+            entry["text"] += (f" — Even after trimming ({len(steps)} steps) it takes {result['pages']} pages: tell me which experiences or "
+                              "projects to remove.")
     candidate.save_cv_spec(spec)
     entry["pages"] = result.get("pages")
     entry["layout"] = result.get("layout")
     messages.append(entry)
     _save_messages(messages)
-    lr.emit("result", f"{reply.reply} ({result.get('pages')} páginas)")
+    lr.emit("result", f"{reply.reply} ({result.get('pages')} pages)")
     return {"changed": True, "pages": result.get("pages")}
 
 
@@ -198,14 +198,14 @@ def undo(lr: LiveRun) -> dict:
     messages = _messages()
     last = next((m for m in reversed(messages) if m.get("spec_before") and not m.get("undone")), None)
     if not last:
-        raise AppError("No hay cambios que deshacer", 409)
+        raise AppError("No changes to undo", 409)
     spec = CvSpec.model_validate(last["spec_before"])
     result = _render(lr, spec)
     candidate.save_cv_spec(spec)
     last["undone"] = True
-    messages.append({"role": "assistant", "text": "He deshecho el último cambio.", "pages": result.get("pages"), "at": _now()})
+    messages.append({"role": "assistant", "text": "I have undone the last change.", "pages": result.get("pages"), "at": _now()})
     _save_messages(messages)
-    lr.emit("result", f"Cambio deshecho ({result.get('pages')} páginas)")
+    lr.emit("result", f"Change undone ({result.get('pages')} pages)")
     return {"pages": result.get("pages")}
 
 
@@ -214,10 +214,10 @@ def reset(lr: LiveRun) -> dict:
     result = _render(lr, CvSpec())
     candidate.save_cv_spec(CvSpec())
     messages = _messages()
-    messages.append({"role": "assistant", "text": "Diseño del CV restablecido.", "pages": result.get("pages"),
+    messages.append({"role": "assistant", "text": "CV design reset.", "pages": result.get("pages"),
                      "spec_before": before.model_dump(), "at": _now()})
     _save_messages(messages)
-    lr.emit("result", "Diseño restablecido")
+    lr.emit("result", "Design reset")
     return {"pages": result.get("pages")}
 
 
@@ -226,24 +226,24 @@ def suggestions(profile: Profile | None, spec: CvSpec, status: dict, last_ai: li
     out: list[str] = []
     pages = status.get("cv_pages")
     if pages and pages > 1 and spec.max_pages != 1:
-        out.append("Quiero que el currículum solo tenga una página")
+        out.append("I want the resume to be only one page")
     if pages and pages > 2 and spec.max_pages != 2:
-        out.append("Que ocupe como máximo dos páginas")
+        out.append("Make it two pages at most")
     if status.get("cv_layout"):
-        out.append("Arregla los saltos de página")
+        out.append("Fix the page breaks")
     if "references" not in spec.hidden_sections:
-        out.append("Quita la sección de referencias")
+        out.append("Remove the references section")
     if profile:
         if any(len(e.bullets) > 5 for e in profile.experience) and spec.max_bullets is None:
-            out.append("Deja como máximo 4 viñetas por puesto")
+            out.append("Keep at most 4 bullets per role")
         if len(profile.experience) >= 4 and spec.older_bullets is None:
-            out.append("Resume las experiencias más antiguas")
+            out.append("Summarize the oldest experiences")
         if len(profile.summary) > 450 and not spec.summary:
-            out.append("Acorta el resumen a tres líneas")
+            out.append("Shorten the summary to three lines")
         if profile.projects and spec.section_order.index("projects") > spec.section_order.index("education"):
-            out.append("Pon los proyectos antes de la formación")
+            out.append("Put the projects before education")
     if spec.style == "banking":
-        out.append("Prueba un estilo más clásico")
+        out.append("Try a more classic style")
     out += [s for s in last_ai if s not in out]
     return out[:6]
 

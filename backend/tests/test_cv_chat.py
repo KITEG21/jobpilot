@@ -92,22 +92,22 @@ def test_fit_shrinks_until_it_fits(workspace, monkeypatch):
     _fake_compiler(monkeypatch, pages)
     spec = CvSpec(max_pages=1, hidden_sections=["references"])
     spec, result, steps = cv_chat.fit(_Run(), spec, {"pdf": "x", "pages": 3})
-    assert result["pages"] == 1 and steps == ["Letra de 11 a 10 pt", "Márgenes más estrechos"]
+    assert result["pages"] == 1 and steps == ["Font from 11 to 10 pt", "Narrower margins"]
     assert spec.font_size == 10 and spec.older_bullets is None
 
 
 def test_chat_turn_then_undo(workspace, monkeypatch):
     candidate.save(PROFILE)
     reply = cv_chat.CvChatReply(reply="Lo dejo en una página.", spec=CvSpec(max_pages=1, max_bullets=4), changes=["Límite: 1 página"],
-                                suggestions=["Prueba un estilo más clásico"])
+                                suggestions=["Try a more classic style"])
     monkeypatch.setattr(cv_chat.registry, "complete_json", lambda *a, **k: (reply, "fake"))
     calls = _fake_compiler(monkeypatch, lambda s: 1 if s.max_bullets else 2)
 
-    cv_chat.chat("Quiero que el currículum solo tenga una página", _Run())
+    cv_chat.chat("I want the resume to be only one page", _Run())
     assert candidate.cv_spec().max_pages == 1 and len(calls) == 1
     st = cv_chat.state()
     assert [m["role"] for m in st["messages"]] == ["user", "assistant"] and st["can_undo"]
-    assert st["messages"][1]["pages"] == 1 and "Prueba un estilo más clásico" in st["suggestions"]
+    assert st["messages"][1]["pages"] == 1 and "Try a more classic style" in st["suggestions"]
     assert "Length: at most 1 page." in st["preferences"]
 
     cv_chat.undo(_Run())
@@ -131,4 +131,4 @@ def test_chat_reverts_a_spec_that_does_not_compile(workspace, monkeypatch):
     monkeypatch.setattr(candidate, "render_cv", lambda lr, spec=None: {"pdf": None if spec.style == "fancy" else "x", "pages": 2})
     cv_chat.chat("Hazlo más llamativo", _Run())
     assert candidate.cv_spec().style == "banking"
-    assert "No compiló" in cv_chat.state()["messages"][-1]["text"]
+    assert "did not compile" in cv_chat.state()["messages"][-1]["text"]

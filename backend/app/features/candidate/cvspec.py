@@ -141,17 +141,17 @@ def _set(field: str, value, better=lambda old, new: old is None or new < old):
 
 
 FIT_STEPS = [
-    ("Quito «Referencias» (se sobreentiende que las das si te las piden)", _hide("references")),
-    ("Letra de 11 a 10 pt", _set("font_size", 10, lambda old, new: old > new)),
-    ("Márgenes más estrechos", _set("margin_scale", 0.88, lambda old, new: old < new)),
-    ("Experiencias antiguas: 2 viñetas", _set("older_bullets", 2)),
-    ("Máximo 4 viñetas por puesto", _set("max_bullets", 4)),
-    ("Proyectos: los 2 primeros", _set("max_projects", 2)),
-    ("Quito publicaciones y premios", lambda s: _hide("publications")(s) | _hide("awards")(s)),
-    ("Experiencias antiguas: 1 viñeta", _set("older_bullets", 1)),
-    ("Máximo 3 viñetas por puesto", _set("max_bullets", 3)),
-    ("Proyectos: solo el primero", _set("max_projects", 1)),
-    ("Márgenes mínimos", _set("margin_scale", 0.92, lambda old, new: old < new)),
+    ("Hide 'References' (it is understood you provide them on request)", _hide("references")),
+    ("Font from 11 to 10 pt", _set("font_size", 10, lambda old, new: old > new)),
+    ("Narrower margins", _set("margin_scale", 0.88, lambda old, new: old < new)),
+    ("Older experiences: 2 bullets", _set("older_bullets", 2)),
+    ("At most 4 bullets per role", _set("max_bullets", 4)),
+    ("Projects: the first 2", _set("max_projects", 2)),
+    ("Hide publications and awards", lambda s: _hide("publications")(s) | _hide("awards")(s)),
+    ("Older experiences: 1 bullet", _set("older_bullets", 1)),
+    ("At most 3 bullets per role", _set("max_bullets", 3)),
+    ("Projects: only the first", _set("max_projects", 1)),
+    ("Minimum margins", _set("margin_scale", 0.92, lambda old, new: old < new)),
 ]
 
 

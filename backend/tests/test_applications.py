@@ -109,7 +109,7 @@ def test_select_rejects_unknown_option(page):
     fields, _ = _load(page)
     exp = next(f for f in fields if f.label == "Years of .NET experience")
     exp.value, exp.source = "ten", "ai"
-    assert "no es una opción" in forms.fill_field(page, exp)
+    assert "is not an option" in forms.fill_field(page, exp)
 
 
 def test_ats_and_apply_urls():

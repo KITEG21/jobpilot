@@ -64,7 +64,7 @@ def create_session(body: CreateIn, db: Session = Depends(get_db)):
 def get_session(session_id: int, db: Session = Depends(get_db)):
     s = db.get(ApplySession, session_id)
     if not s:
-        raise NotFound("Sesión no encontrada")
+        raise NotFound("Session not found")
     return _out(s)
 
 
@@ -97,7 +97,7 @@ class SubmitIn(BaseModel):
 @router.post("/{session_id}/submit")
 def submit(session_id: int, body: SubmitIn, db: Session = Depends(get_db)):
     if not body.confirm:
-        raise AppError("Falta la confirmación explícita para enviar", 422)
+        raise AppError("Explicit confirmation to submit is missing", 422)
     return service.submit(db, session_id)
 
 
@@ -109,7 +109,7 @@ class AgentIn(BaseModel):
 def continue_with_agent(session_id: int, body: AgentIn, db: Session = Depends(get_db)):
     """Claude Code takes over in the browser: in JobPilot's window (agent) or in the candidate's Chrome (chrome)."""
     if not db.get(ApplySession, session_id):
-        raise NotFound("Sesión no encontrada")
+        raise NotFound("Session not found")
     return {"run_id": service.continue_with_agent(session_id, body.backend)}
 
 

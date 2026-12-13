@@ -67,7 +67,7 @@ class BrowserWorker:
         try:
             return future.result(timeout=timeout)
         except TimeoutError as e:
-            raise AppError("El navegador no respondió a tiempo", 504) from e
+            raise AppError("The browser did not respond in time", 504) from e
 
     def shutdown(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -86,8 +86,8 @@ class BrowserWorker:
         settings.browser_profile_dir.mkdir(parents=True, exist_ok=True)
         if profile_in_use():
             raise AppError(
-                "El perfil del navegador de JobPilot está abierto en otra ventana de Chrome (la de iniciar sesión). "
-                "Ciérrala y vuelve a intentarlo.",
+                "JobPilot's browser profile is open in another Chrome window (the sign-in one). "
+                "Close it and try again.",
                 409,
             )
         try:
@@ -104,8 +104,8 @@ class BrowserWorker:
             )
         except PlaywrightError as e:
             raise AppError(
-                f"No se pudo abrir el navegador ({settings.browser_channel or 'chromium'}): {e.message.splitlines()[0]}. "
-                "Ajusta BROWSER_CHANNEL en .env (chrome, msedge) o ejecuta `uv run playwright install chromium`.",
+                f"Could not open the browser ({settings.browser_channel or 'chromium'}): {e.message.splitlines()[0]}. "
+                "Set BROWSER_CHANNEL in .env (chrome, msedge) or run `uv run playwright install chromium`.",
                 503,
             ) from e
         self._context.on("close", lambda _: self._reset())
@@ -161,7 +161,7 @@ def cdp_endpoint(profile: Path | None = None) -> str:
         time.sleep(0.25)
     if settings.browser_cdp_port:
         return f"http://127.0.0.1:{settings.browser_cdp_port}"
-    raise AppError("El Chrome de JobPilot no expone su puerto de DevTools: ciérralo y vuelve a intentarlo", 503)
+    raise AppError("JobPilot's Chrome does not expose its DevTools port: close it and try again", 503)
 
 
 def run(fn: Callable[[BrowserWorker], Any], timeout: float = 180) -> Any:
@@ -223,7 +223,7 @@ def open_setup() -> dict:
         return setup_status()
     exe = _browser_exe()
     if not exe:
-        raise AppError("No encontré Chrome instalado. Ajusta BROWSER_CHANNEL en .env (chrome o msedge).", 503)
+        raise AppError("Chrome is not installed. Set BROWSER_CHANNEL in .env (chrome or msedge).", 503)
     if worker._thread and worker._thread.is_alive():
         worker.call(lambda w: w.close_context(), timeout=30)
     for _ in range(20):  # Chrome releases the profile a moment after closing
@@ -231,7 +231,7 @@ def open_setup() -> dict:
             break
         time.sleep(0.25)
     if profile_in_use():
-        raise AppError("El perfil sigue en uso por otra ventana de Chrome. Ciérrala y vuelve a intentarlo.", 409)
+        raise AppError("The profile is still in use by another Chrome window. Close it and try again.", 409)
     settings.browser_profile_dir.mkdir(parents=True, exist_ok=True)
     _setup = subprocess.Popen(
         [exe, f"--user-data-dir={settings.browser_profile_dir}", "--no-first-run", "--no-default-browser-check",

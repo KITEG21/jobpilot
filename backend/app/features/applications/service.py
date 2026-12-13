@@ -73,7 +73,7 @@ def create(db: Session, job_key: str | None, tracker_row: int | None, url: str |
     if tracker_row is not None:
         rows = tracker.read_rows()
         if not 0 <= tracker_row < len(rows):
-            raise NotFound("Fila del tracker no encontrada")
+            raise NotFound("Tracker row not found")
         row = rows[tracker_row]
         company, role, url = row["company"], row["role"], url or row.get("source")
     if job_key:
@@ -84,7 +84,7 @@ def create(db: Session, job_key: str | None, tracker_row: int | None, url: str |
             row = next((r for r in tracker.read_rows() if (tools.norm(r["company"]), tools.norm(r["role"])) == pair), None)
             tracker_row = row["id"] if row else None
     if not url or not url.startswith("http"):
-        raise AppError("Falta la URL de la oferta", 422)
+        raise AppError("The posting URL is missing", 422)
     session = ApplySession(
         job_key=job_key, tracker_row=tracker_row, company=company or "?", role=role or "?",
         url=url, form_url=forms.apply_url(url), ats=forms.detect_ats(url), status="opening",
@@ -100,7 +100,7 @@ def create(db: Session, job_key: str | None, tracker_row: int | None, url: str |
 def _get(db: Session, session_id: int) -> ApplySession:
     s = db.get(ApplySession, session_id)
     if not s:
-        raise NotFound("Sesión de aplicación no encontrada")
+        raise NotFound("Application session not found")
     return s
 
 
@@ -142,7 +142,7 @@ def _reach_form(db: Session, s: ApplySession, lr: LiveRun, human_wait: int = HUM
         state, rejected = browser.run(look)
         if rejected:
             cookie_clicks += 1
-            lr.emit("text", f"Banner de cookies: pulsé «{rejected}» (solo las necesarias)")
+            lr.emit("text", f"Cookie banner: clicked '{rejected}' (necessary only)")
             continue
         if state.blocker:
             if waiting != state.blocker:
@@ -153,12 +153,12 @@ def _reach_form(db: Session, s: ApplySession, lr: LiveRun, human_wait: int = HUM
                 browser.run(lambda w: w.page_for(s.id).bring_to_front())
             if time.time() > deadline:
                 if human_wait:
-                    lr.emit("info", "Sigo esperando en la ventana. Cuando termines, pulsa «Releer formulario».")
+                    lr.emit("info", "Still waiting in the window. When you are done, click 'Re-read form'.")
                 return state.blocker
             time.sleep(3)
             continue
         if waiting:
-            lr.emit("text", "Listo, continúo." if waiting == "login" else "Verificación superada, continúo.")
+            lr.emit("text", "Done, continuing." if waiting == "login" else "Verification passed, continuing.")
             waiting, s.message, s.captcha = None, None, False
             db.commit()
         if state.has_form or clicks >= MAX_APPLY_CLICKS:
@@ -179,7 +179,7 @@ def _reach_form(db: Session, s: ApplySession, lr: LiveRun, human_wait: int = HUM
             clicks += 1
             s.form_url, s.ats = ats_url, forms.detect_ats(ats_url)
             db.commit()
-            lr.emit("text", f"El formulario está en {s.ats}: voy directo → {ats_url}")
+            lr.emit("text", f"The form is on {s.ats}: going straight there → {ats_url}")
             continue
 
         def apply(w: browser.BrowserWorker):
@@ -194,7 +194,7 @@ def _reach_form(db: Session, s: ApplySession, lr: LiveRun, human_wait: int = HUM
         if clicked is None:
             return None
         clicks += 1
-        lr.emit("text", f"Pulsé «{clicked[0]}» para abrir la solicitud → {clicked[1]}")
+        lr.emit("text", f"Clicked '{clicked[0]}' to open the application → {clicked[1]}")
     return None
 
 
@@ -221,10 +221,10 @@ def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[s
         role, company = forms.title_parts(title)
         s.role = role if s.role == "?" else s.role
         s.company = company or s.company
-    lr.emit("text", f"{len(fields)} campos en {current_url}" + (" · CAPTCHA detectado" if captcha else ""))
+    lr.emit("text", f"{len(fields)} fields on {current_url}" + (" · CAPTCHA detected" if captcha else ""))
     if not fields:
-        s.message = ("No encontré un formulario. Si hace falta otro paso (iniciar sesión, elegir un CV, pulsar un "
-                     "botón), hazlo en la ventana del navegador y luego pulsa «Releer formulario».")
+        s.message = ("No form found. If another step is needed (signing in, choosing a CV, clicking a "
+                     "button), do it in the browser window and then click 'Re-read form'.")
         lr.emit("info", s.message)
 
     cand = forms.candidate()
@@ -240,7 +240,7 @@ def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[s
 
     pending = [f for f in fields if f.source == "unknown" and not f.value and not f.current]
     if pending:
-        lr.emit("info", f"Preguntando a la IA por {len(pending)} campos…")
+        lr.emit("info", f"Asking the AI about {len(pending)} fields…")
         cover_text = ""
         if s.cover_file:
             try:
@@ -255,7 +255,7 @@ def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[s
             if a and a.value.strip():
                 f.value, f.source, f.note = a.value.strip(), "ai", a.note if a.confidence != "high" else ""
             else:
-                f.source, f.note = "manual", (a.note if a else "Sin respuesta: complétalo tú")
+                f.source, f.note = "manual", (a.note if a else "No answer: fill it in yourself")
         lr.emit("text", f"Respuestas de {model}")
 
     def fill(w: browser.BrowserWorker):
@@ -273,15 +273,15 @@ def _scan_and_fill(db: Session, s: ApplySession, lr: LiveRun, keep: dict[tuple[s
     errors = browser.run(fill)
     for f in fields:
         if f.id in errors:
-            f.note = f"No se pudo rellenar: {errors[f.id]}"
+            f.note = f"Could not fill in: {errors[f.id]}"
     s.fields = [f.to_dict() for f in fields]
     s.captcha = captcha
     s.has_screenshot = (SCREENS / f"{s.id}.png").is_file()
     s.status = "review"
     db.commit()
     todo = [f for f in fields if f.source in ("sensitive", "consent", "manual") and f.required]
-    lr.emit("text" if cfg else "result", f"Rellenados {sum(f.filled for f in fields)} de {len(fields)} campos. "
-            f"{len(todo)} obligatorios te esperan en la ventana del navegador. No se ha enviado nada.")
+    lr.emit("text" if cfg else "result", f"Filled {sum(f.filled for f in fields)} of {len(fields)} fields. "
+            f"{len(todo)} required ones are waiting for you in the browser window. Nothing has been submitted.")
     return None
 
 
@@ -296,23 +296,23 @@ def apply_policy(fields: list[forms.Field], cfg: automation.AutomationSettings) 
         if not f.required:
             continue
         if f.source == "consent" and cfg.accept_required_consent and f.kind == "checkbox":
-            f.value, f.source, f.note = "true", "policy", "Aceptado por tu ajuste de automatización"
+            f.value, f.source, f.note = "true", "policy", "Accepted by your automation setting"
         elif f.source == "sensitive" and f.kind in ("select", "radio"):
             decline = next((o for o in f.options if DECLINE.search(o)), None)
             if decline:
-                f.value, f.source, f.note = decline, "policy", "«Prefiero no decirlo»"
+                f.value, f.source, f.note = decline, "policy", "'Prefer not to say'"
 
 
 def stuck_reason(s: ApplySession) -> str | None:
     """Why the code cannot finish this form by itself (None: it can)."""
     fields = s.fields or []
     if not fields:
-        return "el código no encontró el formulario (otro paso, un widget propio o una cuenta)"
+        return "the code did not find the form (another step, a custom widget or an account)"
     if s.captcha:
-        return "la página muestra un CAPTCHA"
-    errors = [f["label"] for f in fields if (f.get("note") or "").startswith("No se pudo rellenar")]
+        return "the page shows a CAPTCHA"
+    errors = [f["label"] for f in fields if (f.get("note") or "").startswith("Could not fill in")]
     if errors:
-        return f"{len(errors)} campos que el código no pudo rellenar ({'; '.join(errors[:4])})"
+        return f"{len(errors)} fields the code could not fill in ({'; '.join(errors[:4])})"
 
     def unresolved(f: dict) -> bool:
         if not f.get("required"):
@@ -323,7 +323,7 @@ def stuck_reason(s: ApplySession) -> str | None:
 
     open_required = [f["label"] for f in fields if unresolved(f)]
     if open_required:
-        return f"{len(open_required)} campos obligatorios sin resolver ({'; '.join(x[:60] for x in open_required[:4])})"
+        return f"{len(open_required)} required fields unresolved ({'; '.join(x[:60] for x in open_required[:4])})"
     return None
 
 
@@ -339,10 +339,10 @@ def _ensure_kit(db: Session, s: ApplySession) -> list[dict]:
 
 
 AGENT_MESSAGES = {
-    "ready": "El agente lo dejó todo listo y se detuvo antes de enviar: revísalo en la ventana y envíalo.",
-    "submitted": "El agente dice que la envió, pero no vio confirmación: compruébalo y pulsa «Ya está enviada».",
-    "needs_human": "Necesita tu intervención: ",
-    "failed": "El agente no pudo terminar: ",
+    "ready": "The agent left everything ready and stopped before submitting: review it in the window and submit it.",
+    "submitted": "The agent says it submitted, but saw no confirmation: check it and click 'Already submitted'.",
+    "needs_human": "Needs your intervention: ",
+    "failed": "The agent could not finish: ",
 }
 
 
@@ -394,11 +394,11 @@ def run_pipeline(db: Session, s: ApplySession, lr: LiveRun, cfg: automation.Auto
         s.mode = mode
         db.commit()
         if mode == "chrome":
-            report = agent_pass(db, s, lr, cfg, "chrome", why or "este sitio funciona mejor en tu navegador real")
+            report = agent_pass(db, s, lr, cfg, "chrome", why or "this site works better in your real browser")
             if report.status == "external" and report.external_url.startswith("http"):
                 s.form_url, s.ats = forms.apply_url(report.external_url), forms.detect_ats(report.external_url)
                 db.commit()
-                lr.emit("text", f"La solicitud sigue en {s.ats}: continúo ahí → {s.form_url}")
+                lr.emit("text", f"The application continues on {s.ats}: continuing there → {s.form_url}")
                 continue
             return s.status
         blocker = _scan_and_fill(db, s, lr, cfg=cfg, human_wait=human_wait)
@@ -407,9 +407,9 @@ def run_pipeline(db: Session, s: ApplySession, lr: LiveRun, cfg: automation.Auto
         if blocker:
             if cfg.escalate:
                 # The automated window is being challenged: the candidate's real browser usually is not
-                lr.emit("info", "La ventana automatizada está bloqueada: lo intento en tu Chrome con Claude in Chrome.")
+                lr.emit("info", "The automated window is blocked: trying in your Chrome with Claude in Chrome.")
                 agent_pass(db, s, lr, cfg, "chrome",
-                           "el Chrome automatizado de JobPilot recibió una verificación anti-bot o un inicio de sesión")
+                           "JobPilot's automated Chrome got an anti-bot check or a sign-in")
             else:
                 s.status = "review"
                 db.commit()
@@ -429,7 +429,7 @@ def run_pipeline(db: Session, s: ApplySession, lr: LiveRun, cfg: automation.Auto
             if cfg.escalate:
                 db.refresh(s)
                 agent_pass(db, s, lr, cfg, "agent",
-                           "pulsé enviar pero no vi confirmación: puede haber otro paso o un error en el formulario")
+                           "clicked submit but saw no confirmation: there may be another step or an error in the form")
         return s.status
     return s.status
 
@@ -441,8 +441,8 @@ def start(session_id: int) -> int:
             try:
                 lr.emit("info", f"Abriendo {s.form_url} ({s.ats})")
                 status = run_pipeline(db, s, lr, automation.load(db))
-                lr.emit("result", "Enviada y registrada en el tracker." if status == "submitted"
-                        else s.message or "Lista para revisar. No se ha enviado nada.")
+                lr.emit("result", "Submitted and recorded in the tracker." if status == "submitted"
+                        else s.message or "Ready for review. Nothing has been submitted.")
             except Exception as e:
                 s.status, s.message = "failed", getattr(e, "message", str(e))[:500]
                 db.commit()
@@ -477,7 +477,7 @@ def continue_with_agent(session_id: int, backend: agent.Backend) -> int:
             s = _get(db, session_id)
             cfg = automation.load(db)
             why = stuck_reason(s)
-            report = agent_pass(db, s, lr, cfg, backend, "el candidato pidió que continúe el agente" + (f" ({why})" if why else ""))
+            report = agent_pass(db, s, lr, cfg, backend, "the candidate asked the agent to continue" + (f" ({why})" if why else ""))
             if report.status == "external" and report.external_url.startswith("http"):
                 s.form_url, s.ats = forms.apply_url(report.external_url), forms.detect_ats(report.external_url)
                 db.commit()
@@ -515,7 +515,7 @@ def update_fields(db: Session, session_id: int, edits: dict[str, str]) -> ApplyS
     errors = browser.run(fill)
     for f in changed:
         if errors.get(f.id):
-            f.note = f"No se pudo rellenar: {errors[f.id]}"
+            f.note = f"Could not fill in: {errors[f.id]}"
     s.fields = [f.to_dict() for f in fields]
     db.commit()
     return s
@@ -525,12 +525,12 @@ def submit(db: Session, session_id: int) -> dict:
     """Click the form's submit button. Only on the candidate's explicit request from the UI."""
     s = _get(db, session_id)
     if s.status != "review":
-        raise AppError("La aplicación no está lista para enviar", 409)
+        raise AppError("The application is not ready to submit", 409)
 
     def click(w: browser.BrowserWorker):
         page = w.pages.get(s.id)
         if not page or page.is_closed():
-            raise AppError("La pestaña de la aplicación está cerrada", 409)
+            raise AppError("The application tab is closed", 409)
         label = None
         for frame in [page.main_frame, *page.frames]:
             try:
@@ -541,7 +541,7 @@ def submit(db: Session, session_id: int) -> dict:
                 frame.locator('[data-jobpilot-submit="1"]').first.click(timeout=10000)
                 break
         if not label:
-            raise AppError("No encontré el botón de enviar: envíalo tú en la ventana del navegador", 422)
+            raise AppError("Could not find the submit button: submit it yourself in the browser window", 422)
         page.wait_for_timeout(6000)
         text = page.inner_text("body", timeout=10000)
         _screenshot(s.id)(w)
@@ -551,7 +551,7 @@ def submit(db: Session, session_id: int) -> dict:
     if confirmed:
         mark_submitted(db, session_id, note=f"applied via JobPilot assisted ({s.ats})")
     else:
-        s.message = f"Pulsé «{label}». No vi un mensaje de confirmación: revisa la ventana y marca «Ya está enviada» si se envió."
+        s.message = f"Clicked '{label}'. Saw no confirmation message: check the window and mark 'Already submitted' if it went through."
         db.commit()
     return {"clicked": label, "confirmed": confirmed, "url": url}
 
@@ -572,7 +572,7 @@ def mark_submitted(db: Session, session_id: int, note: str | None = None) -> App
         })
         s.tracker_row = len(tracker.read_rows()) - 1
     s.status, s.submitted_at = "submitted", datetime.now()
-    s.message = "Registrada como enviada en el tracker. Ejecuta /outcome para archivar la oferta y los documentos."
+    s.message = "Recorded as submitted in the tracker. Run /outcome to archive the posting and the documents."
     db.commit()
     return s
 
@@ -593,18 +593,18 @@ def cancel(db: Session, session_id: int) -> ApplySession:
 
 # Common questions answered ahead of time: (id, label shown in the UI, question for the AI)
 KIT_QUESTIONS = [
-    ("summary", "Resumen profesional / «Háblanos de ti»", "Tell us about yourself: a professional summary (3-4 sentences)"),
-    ("why_company", "¿Por qué esta empresa?", "Why do you want to work at {company}?"),
-    ("why_role", "¿Por qué encajas en el puesto?", "Why are you a good fit for the {role} role?"),
-    ("experience", "Experiencia más relevante", "Describe your most relevant experience for this role"),
-    ("salary", "Pretensión salarial", "What are your salary expectations?"),
-    ("availability", "Disponibilidad / preaviso", "When can you start? What is your notice period?"),
-    ("authorization", "Permiso de trabajo / visa", "Are you authorized to work for this job? Do you need visa sponsorship?"),
-    ("relocation", "Reubicación / presencialidad", "Are you willing to relocate or work on-site / hybrid?"),
+    ("summary", "Professional summary / 'Tell us about yourself'", "Tell us about yourself: a professional summary (3-4 sentences)"),
+    ("why_company", "Why this company?", "Why do you want to work at {company}?"),
+    ("why_role", "Why are you a fit for the role?", "Why are you a good fit for the {role} role?"),
+    ("experience", "Most relevant experience", "Describe your most relevant experience for this role"),
+    ("salary", "Salary expectations", "What are your salary expectations?"),
+    ("availability", "Availability / notice period", "When can you start? What is your notice period?"),
+    ("authorization", "Work permit / visa", "Are you authorized to work for this job? Do you need visa sponsorship?"),
+    ("relocation", "Relocation / on-site work", "Are you willing to relocate or work on-site / hybrid?"),
 ]
 CONTACT_LABELS = [
-    ("full_name", "Nombre completo"), ("first_name", "Nombre"), ("last_name", "Apellidos"), ("email", "Email"),
-    ("phone", "Teléfono"), ("location", "Ubicación"), ("linkedin", "LinkedIn"), ("github", "GitHub"), ("website", "Web / portafolio"),
+    ("full_name", "Full name"), ("first_name", "First name"), ("last_name", "Last name"), ("email", "Email"),
+    ("phone", "Phone"), ("location", "Location"), ("linkedin", "LinkedIn"), ("github", "GitHub"), ("website", "Website / portfolio"),
 ]
 
 
@@ -614,7 +614,7 @@ def kit(db: Session, session_id: int) -> dict:
     cand = forms.candidate()
     contact = [{"label": label, "value": getattr(cand, key)} for key, label in CONTACT_LABELS if getattr(cand, key)]
     documents = []
-    for label, rel in (("CV", s.cv_file), ("Carta de presentación", s.cover_file)):
+    for label, rel in (("CV", s.cv_file), ("Cover letter", s.cover_file)):
         if rel and (path := _abs(rel)) and path.is_file():
             documents.append({"label": label, "path": str(path), "rel": rel})
     # Values already decided on the read form are worth copying too
@@ -692,7 +692,7 @@ def handoff(db: Session, session_id: int) -> ApplySession:
     if s.status == "opening":
         s.status = "review"
     s.captcha = False
-    s.message = ("Abierta en tu navegador. Rellénala con el kit de abajo (botones de copiar) y pulsa «Ya está enviada» "
-                 "cuando la envíes.")
+    s.message = ("Opened in your browser. Fill it in with the kit below (copy buttons) and click 'Already submitted' "
+                 "when you submit it.")
     db.commit()
     return s

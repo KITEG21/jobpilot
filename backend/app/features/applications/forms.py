@@ -335,17 +335,17 @@ def plan_fields(fields: list[Field], cand: Candidate, cv_pdf: Path | None, cover
             elif (is_resume or f is file_inputs[0]) and cv_pdf and not is_cover:
                 f.value, f.source = str(cv_pdf), "document"
             else:
-                f.source, f.note = "manual", "Adjunta tú este archivo"
+                f.source, f.note = "manual", "Attach this file yourself"
             continue
         if f.kind == "password":
-            f.source, f.note = "manual", "Contraseña: escríbela tú"
+            f.source, f.note = "manual", "Password: type it yourself"
             continue
         if SENSITIVE.search(text):
-            f.source, f.note = "sensitive", "Pregunta personal o demográfica: respóndela tú"
+            f.source, f.note = "sensitive", "Personal or demographic question: answer it yourself"
             continue
         if f.kind == "checkbox":
             if CONSENT.search(text):
-                f.source, f.note = "consent", "Lee y acepta tú los términos si estás de acuerdo"
+                f.source, f.note = "consent", "Read and accept the terms yourself if you agree"
             else:
                 f.source = "unknown"
             continue
@@ -385,12 +385,12 @@ def fill_field(page: Page, f: Field) -> str | None:
         elif f.kind == "select":
             index = _match_option(f.options, f.value)
             if index is None:
-                return f"«{f.value}» no es una opción"
+                return f"'{f.value}' is not an option"
             _locator(page, f).select_option(label=f.options[index], timeout=10000)
         elif f.kind == "radio":
             index = _match_option(f.options, f.value)
             if index is None:
-                return f"«{f.value}» no es una opción"
+                return f"'{f.value}' is not an option"
             _locator(page, f, f"-{index}").check(timeout=10000, force=True)
         elif f.kind == "checkbox":
             target = _locator(page, f)

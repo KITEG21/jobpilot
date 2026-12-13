@@ -14,10 +14,10 @@ from playwright.sync_api import Frame, Page
 from app.features.applications import forms
 
 BLOCKER_MESSAGE = {
-    "challenge": ("El sitio pide una verificación humana (Cloudflare o CAPTCHA). Resuélvela tú en la ventana "
-                  "del navegador: en cuanto pase, sigo solo. Si no te deja pasar, pulsa «Continuar en mi navegador»."),
-    "login": ("El sitio pide iniciar sesión o crear una cuenta. Hazlo en la ventana del navegador: la sesión "
-              "queda guardada para la próxima vez y sigo solo cuando termines."),
+    "challenge": ("The site asks for a human check (Cloudflare or CAPTCHA). Solve it yourself in the browser "
+                  "window: as soon as it passes, I continue on my own. If it will not let you through, click 'Continue in my browser'."),
+    "login": ("The site asks you to sign in or create an account. Do it in the browser window: the session "
+              "is saved for next time and I continue on my own when you are done."),
 }
 
 # Full-page interstitials: Cloudflare, DataDome, PerimeterX, Imperva and similar

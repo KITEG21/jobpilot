@@ -9,12 +9,12 @@ import { Empty, ErrorBox, Gate, Modal, PageHeader, ScoreBadge } from "../compone
 import { api, startWorkflow, type Job, type SearchProfile } from "../lib/api";
 
 const STATUS_OPTIONS = [
-  { value: "new,ranked", label: "Abiertas (nuevas + rankeadas)" },
-  { value: "new", label: "Nuevas" },
-  { value: "ranked", label: "Rankeadas" },
-  { value: "unreachable", label: "Inaccesibles" },
-  { value: "expired", label: "Expiradas" },
-  { value: "skipped", label: "Descartadas" },
+  { value: "new,ranked", label: "Open (new + ranked)" },
+  { value: "new", label: "New" },
+  { value: "ranked", label: "Ranked" },
+  { value: "unreachable", label: "Unreachable" },
+  { value: "expired", label: "Expired" },
+  { value: "skipped", label: "Discarded" },
 ];
 
 export default function JobsPage() {
@@ -25,7 +25,7 @@ export default function JobsPage() {
   const startAssisted = useStartApply();
   // ?url=… opens the form already filled in (e.g. from a bookmarklet)
   const [adding, setAdding] = useState<string | null>(searchParams.get("url"));
-  const [profileId, setProfileId] = useState(searchParams.get("perfil") ?? "");
+  const [profileId, setProfileId] = useState(searchParams.get("profile") ?? "");
   const [portal, setPortal] = useState("");
   const [q, setQ] = useState("");
   const [minScore, setMinScore] = useState("");
@@ -51,13 +51,13 @@ export default function JobsPage() {
   const triage = useMutation({
     mutationFn: (keys: string[]) => api.post<{ id: number }>("/ranking/triage", { keys, limit: Math.min(keys.length, 50) }),
     onSuccess: (r, keys) => {
-      setRunId({ id: r.id, title: `Triaje de ${keys.length} ofertas` });
+      setRunId({ id: r.id, title: `Triage of ${keys.length} jobs` });
       setSelected(new Set());
     },
   });
   const skip = useMutation({
     mutationFn: async (keys: string[]) => {
-      for (const k of keys) await api.put(`/jobs/${encodeURIComponent(k)}/status`, { status: "skipped", reason: "descartada en JobPilot" });
+      for (const k of keys) await api.put(`/jobs/${encodeURIComponent(k)}/status`, { status: "skipped", reason: "discarded in JobPilot" });
     },
     onSuccess: () => {
       setSelected(new Set());
@@ -71,12 +71,12 @@ export default function JobsPage() {
     qc.invalidateQueries({ queryKey: ["jobs"] });
     qc.invalidateQueries({ queryKey: ["jobstats"] });
     if (next === "analyze") {
-      navigate(`/mi-perfil?tab=vacantes&job=${encodeURIComponent(key)}&auto=1`);
+      navigate(`/profile?tab=vacancies&job=${encodeURIComponent(key)}&auto=1`);
     } else if (next === "assisted") {
-      startAssisted.mutate({ job_key: key }, { onSuccess: (s) => navigate(`/aplicar?sesion=${s.id}`) });
+      startAssisted.mutate({ job_key: key }, { onSuccess: (s) => navigate(`/apply?session=${s.id}`) });
     } else if (next === "apply") {
       const r = await startWorkflow("apply", url);
-      setRunId({ id: r.id, title: "Preparando la aplicación (/apply)" });
+      setRunId({ id: r.id, title: "Preparing the application (/apply)" });
       setDetail(key);
     } else {
       setDetail(key);
@@ -97,16 +97,16 @@ export default function JobsPage() {
   return (
     <div>
       <PageHeader
-        title="Ofertas"
-        subtitle="Las ofertas de job_scraper/seen_jobs.json: las mismas que ven /scrape y /rank."
+        title="Jobs"
+        subtitle="The postings in job_scraper/seen_jobs.json: the same ones /scrape and /rank see."
         actions={
           <>
-            <button className="btn-primary" onClick={() => setAdding("")}>Añadir por enlace</button>
+            <button className="btn-primary" onClick={() => setAdding("")}>Add by link</button>
             <button className="btn-ghost" disabled={!selected.size || triage.isPending} onClick={() => triage.mutate([...selected])}>
-              Rankear con IA ({selected.size})
+              Rank with AI ({selected.size})
             </button>
             <button className="btn-ghost" disabled={!selected.size || skip.isPending} onClick={() => skip.mutate([...selected])}>
-              Descartar ({selected.size})
+              Discard ({selected.size})
             </button>
           </>
         }
@@ -114,31 +114,31 @@ export default function JobsPage() {
 
       <div className="card mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div>
-          <label className="label">Estado</label>
+          <label className="label">Status</label>
           <select className="input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
         <div>
-          <label className="label">Perfil de búsqueda</label>
+          <label className="label">Search profile</label>
           <select className="input" value={profileId} onChange={(e) => { setProfileId(e.target.value); setPage(0); }}>
-            <option value="">Todos</option>
+            <option value="">All</option>
             {profiles.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </div>
         <div>
           <label className="label">Portal</label>
           <select className="input" value={portal} onChange={(e) => { setPortal(e.target.value); setPage(0); }}>
-            <option value="">Todos</option>
+            <option value="">All</option>
             {Object.keys(stats.data?.open_by_portal ?? {}).sort().map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </div>
         <div>
-          <label className="label">Buscar</label>
-          <input className="input" value={q} placeholder="título, empresa, ubicación" onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+          <label className="label">Search</label>
+          <input className="input" value={q} placeholder="title, company, location" onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         </div>
         <div>
-          <label className="label">Puntuación mínima</label>
+          <label className="label">Minimum score</label>
           <input className="input" type="number" min={0} max={100} value={minScore} onChange={(e) => { setMinScore(e.target.value); setPage(0); }} />
         </div>
       </div>
@@ -149,14 +149,14 @@ export default function JobsPage() {
         <div className="card mb-4">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="font-semibold">{runId.title}</h3>
-            <button className="btn-ghost !py-0.5" onClick={() => setRunId(null)}>Ocultar</button>
+            <button className="btn-ghost !py-0.5" onClick={() => setRunId(null)}>Hide</button>
           </div>
           <RunLog runId={runId.id} compact />
         </div>
       )}
 
       {jobs.isSuccess && !items.length ? (
-        <Empty>No hay ofertas con estos filtros. Ejecuta un perfil de búsqueda en «Perfiles de búsqueda».</Empty>
+        <Empty>No jobs match these filters. Run a search profile in "Search profiles".</Empty>
       ) : (
         <div className="card overflow-x-auto !p-0">
           <table className="w-full text-sm">
@@ -169,10 +169,10 @@ export default function JobsPage() {
                     onChange={(e) => setSelected(e.target.checked ? new Set(items.map((j) => j.key)) : new Set())}
                   />
                 </th>
-                <th className="px-4 py-3">Oferta</th>
-                <th className="px-4 py-3">Puntuación</th>
+                <th className="px-4 py-3">Job</th>
+                <th className="px-4 py-3">Score</th>
                 <th className="hidden px-4 py-3 md:table-cell">Portal</th>
-                <th className="hidden px-4 py-3 lg:table-cell">Publicada</th>
+                <th className="hidden px-4 py-3 lg:table-cell">Posted</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -184,8 +184,8 @@ export default function JobsPage() {
                     <button className="text-left font-medium transition-colors hover:text-indigo-600 dark:hover:text-indigo-300" onClick={() => setDetail(j.key)}>{j.title}</button>
                     <div className="muted">{j.company}{j.location ? ` · ${j.location}` : ""}</div>
                     <div className="mt-1 flex flex-wrap gap-1">
-                      <Gate label="Ubicación" value={j.location_verdict} />
-                      <Gate label="Idioma" value={j.language_gate} />
+                      <Gate label="Location" value={j.location_verdict} />
+                      <Gate label="Language" value={j.language_gate} />
                       {j.guard && j.guard !== "clean" && <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">⚠ guard</span>}
                     </div>
                   </td>
@@ -193,17 +193,17 @@ export default function JobsPage() {
                   <td className="hidden px-4 py-3 whitespace-nowrap md:table-cell">{j.portal}</td>
                   <td className="hidden px-4 py-3 whitespace-nowrap tabular-nums text-slate-600 lg:table-cell dark:text-slate-400">{j.posted_date ?? "—"}</td>
                   <td className="px-4 py-3 text-right">
-                    <a className="btn-ghost !py-0.5" href={j.url} target="_blank" rel="noreferrer">Abrir ↗</a>
+                    <a className="btn-ghost !py-0.5" href={j.url} target="_blank" rel="noreferrer">Open ↗</a>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <div className="flex items-center justify-between border-t border-slate-200 p-3 text-sm dark:border-slate-800">
-            <span className="muted">{total} ofertas</span>
+            <span className="muted">{total} jobs</span>
             <div className="flex gap-2">
-              <button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Anterior</button>
-              <button className="btn-ghost" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>Siguiente</button>
+              <button className="btn-ghost" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
+              <button className="btn-ghost" disabled={(page + 1) * PAGE >= total} onClick={() => setPage(page + 1)}>Next</button>
             </div>
           </div>
         </div>
@@ -228,7 +228,7 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
   const j = job.data;
 
   return (
-    <Modal title={j ? j.title : "Oferta"} onClose={onClose} wide xl={!!j?.tracker}>
+    <Modal title={j ? j.title : "Job"} onClose={onClose} wide xl={!!j?.tracker}>
       <ErrorBox error={job.error || apply.error || assisted.error} />
       {j && (
         <div className="space-y-4 text-sm">
@@ -236,50 +236,50 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
             <span className="font-medium">{j.company}</span>
             {j.location && <span className="muted">· {j.location}</span>}
             <ScoreBadge score={j.rank_score} verdict={j.rank_verdict} />
-            <Gate label="Ubicación" value={j.location_verdict} />
-            <Gate label="Idioma" value={j.language_gate} />
+            <Gate label="Location" value={j.location_verdict} />
+            <Gate label="Language" value={j.language_gate} />
           </div>
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Field k="Estado" v={j.status} />
+            <Field k="Status" v={j.status} />
             <Field k="Portal" v={j.portal} />
-            <Field k="Publicada" v={j.posted_date} />
-            <Field k="Cierra" v={j.deadline} />
+            <Field k="Posted" v={j.posted_date} />
+            <Field k="Closes" v={j.deadline} />
           </dl>
           {j.language_note && <p className="text-amber-700 dark:text-amber-400">{j.language_note}</p>}
           {j.guard && j.guard !== "clean" && <p className="text-amber-700 dark:text-amber-400">⚠ posting_guard: {j.guard}</p>}
           {!!j.strengths?.length && (
             <div>
-              <h3 className="mb-1.5 font-semibold text-emerald-700 dark:text-emerald-400">Fortalezas</h3>
+              <h3 className="mb-1.5 font-semibold text-emerald-700 dark:text-emerald-400">Strengths</h3>
               <ul className="list-disc space-y-1 pl-5">{j.strengths.map((s, i) => <li key={i}>{s}</li>)}</ul>
             </div>
           )}
           {!!j.gaps?.length && (
             <div>
-              <h3 className="mb-1.5 font-semibold text-amber-700 dark:text-amber-400">Brechas</h3>
+              <h3 className="mb-1.5 font-semibold text-amber-700 dark:text-amber-400">Gaps</h3>
               <ul className="list-disc space-y-1 pl-5">{j.gaps.map((s, i) => <li key={i}>{s}</li>)}</ul>
             </div>
           )}
           {j.tracker && (
             <p className="rounded-xl bg-indigo-50 p-2 dark:bg-indigo-950">
-              Ya está en el tracker: <b>{j.tracker.status}</b> ({j.tracker.date})
+              Already in the tracker: <b>{j.tracker.status}</b> ({j.tracker.date})
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <a className="btn-ghost" href={j.url} target="_blank" rel="noreferrer">Abrir oferta ↗</a>
+            <a className="btn-ghost" href={j.url} target="_blank" rel="noreferrer">Open posting ↗</a>
             <button className="btn-primary" disabled={apply.isPending || runId != null} onClick={() => apply.mutate(j.url)}>
-              Preparar aplicación (/apply)
+              Prepare application (/apply)
             </button>
-            <button className="btn-ghost" onClick={() => navigate(`/mi-perfil?tab=vacantes&job=${encodeURIComponent(j.key)}`)}
-              title="Requisitos, encaje, carencias y un CV adaptado a esta oferta">
-              Analizar encaje y adaptar CV
+            <button className="btn-ghost" onClick={() => navigate(`/profile?tab=vacancies&job=${encodeURIComponent(j.key)}`)}
+              title="Requirements, fit, gaps and a CV tailored to this posting">
+              Analyze fit and tailor CV
             </button>
             <button
               className="btn-ghost"
               disabled={assisted.isPending}
-              title={j.tracker ? "Usa el CV y la carta de este borrador" : "Prepara antes el CV y la carta con /apply para adjuntarlos"}
-              onClick={() => assisted.mutate({ job_key: j.key }, { onSuccess: (sess) => navigate(`/aplicar?sesion=${sess.id}`) })}
+              title={j.tracker ? "Uses the CV and cover letter of this draft" : "Prepare the CV and cover letter with /apply first so they can be attached"}
+              onClick={() => assisted.mutate({ job_key: j.key }, { onSuccess: (sess) => navigate(`/apply?session=${sess.id}`) })}
             >
-              Aplicar asistido
+              Assisted apply
             </button>
           </div>
           {j.tracker && (
@@ -290,7 +290,7 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
           {runId && (
             <div>
               <p className="muted mb-2">
-                El agente ejecuta /apply en el workspace: evalúa el encaje, redacta el CV y la carta, los revisa y los compila. Puede tardar varios minutos.
+                The agent runs /apply in the workspace: it evaluates the fit, drafts the CV and cover letter, reviews them and compiles them. This can take several minutes.
               </p>
               <RunLog runId={runId} />
             </div>

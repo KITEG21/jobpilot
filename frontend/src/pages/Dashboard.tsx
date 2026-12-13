@@ -32,33 +32,33 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Panel" subtitle={ws.data ? `Workspace: ${ws.data.path}` : undefined} />
+      <PageHeader title="Dashboard" subtitle={ws.data ? `Workspace: ${ws.data.path}` : undefined} />
       {ws.data && !ws.data.ok && <ErrorBox error={ws.data.error} />}
       <ErrorBox error={error} />
       {data && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            <Stat label="Ofertas nuevas" value={data.jobs.by_status.new ?? 0} to="/ofertas" icon={IconBriefcase} tone="sky" />
-            <Stat label="Rankeadas" value={data.jobs.by_status.ranked ?? 0} to="/ofertas" icon={IconSparkles} tone="violet" />
-            <Stat label="Aplicaciones abiertas" value={(data.funnel.applied ?? 0) + (data.funnel.interview ?? 0)} to="/pipeline" icon={IconSend} tone="indigo" />
-            <Stat label="Borradores sin enviar" value={data.funnel.drafted ?? 0} to="/pipeline" icon={IconKanban} tone="amber" />
+            <Stat label="New jobs" value={data.jobs.by_status.new ?? 0} to="/jobs" icon={IconBriefcase} tone="sky" />
+            <Stat label="Ranked" value={data.jobs.by_status.ranked ?? 0} to="/jobs" icon={IconSparkles} tone="violet" />
+            <Stat label="Open applications" value={(data.funnel.applied ?? 0) + (data.funnel.interview ?? 0)} to="/pipeline" icon={IconSend} tone="indigo" />
+            <Stat label="Unsent drafts" value={data.funnel.drafted ?? 0} to="/pipeline" icon={IconKanban} tone="amber" />
           </div>
 
           <Funnel funnel={data.funnel} />
 
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="card">
-              <h2 className="section-title">Mejor rankeadas</h2>
-              <JobList jobs={data.top_ranked} empty="Aún no hay ofertas con 60+ puntos." />
+              <h2 className="section-title">Best ranked</h2>
+              <JobList jobs={data.top_ranked} empty="No jobs scoring 60+ yet." />
             </div>
             <div className="card">
-              <h2 className="section-title">Cierran en 7 días</h2>
-              <JobList jobs={data.closing_soon} empty="Nada cierra esta semana." showDeadline />
+              <h2 className="section-title">Closing within 7 days</h2>
+              <JobList jobs={data.closing_soon} empty="Nothing closes this week." showDeadline />
             </div>
           </div>
 
           <div className="card">
-            <h2 className="section-title">Ofertas abiertas por portal</h2>
+            <h2 className="section-title">Open jobs by portal</h2>
             <div className="flex flex-wrap gap-2">
               {Object.entries(data.jobs.open_by_portal).sort((a, b) => b[1] - a[1]).map(([p, n]) => (
                 <span key={p} className="badge bg-slate-100 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -100,9 +100,9 @@ function Funnel({ funnel }: { funnel: Record<string, number> }) {
   const total = steps.reduce((n, s) => n + funnel[s], 0);
   return (
     <div className="card">
-      <h2 className="section-title">Embudo del tracker</h2>
+      <h2 className="section-title">Tracker funnel</h2>
       {!total ? (
-        <p className="muted">Aún no hay aplicaciones en el tracker.</p>
+        <p className="muted">No applications in the tracker yet.</p>
       ) : (
         <>
           <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
@@ -133,7 +133,7 @@ function JobList({ jobs, empty, showDeadline }: { jobs: Job[]; empty: string; sh
         <li key={j.key} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
           <div className="min-w-0">
             <a href={j.url} target="_blank" rel="noreferrer" className="block truncate text-sm font-medium transition-colors hover:text-indigo-600 dark:hover:text-indigo-300">{j.title}</a>
-            <div className="muted truncate">{j.company}{showDeadline && j.deadline ? ` · cierra ${j.deadline}` : ""}</div>
+            <div className="muted truncate">{j.company}{showDeadline && j.deadline ? ` · closes ${j.deadline}` : ""}</div>
           </div>
           <ScoreBadge score={j.rank_score} verdict={j.rank_verdict} />
         </li>

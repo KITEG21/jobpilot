@@ -7,10 +7,10 @@ import { ErrorBox, Modal } from "./ui";
 export type NextStep = "open" | "analyze" | "apply" | "assisted";
 
 const NEXT: [NextStep, string, string][] = [
-  ["open", "Abrir la oferta", "Ver el ranking y elegir qué hacer"],
-  ["analyze", "Analizar encaje y adaptar CV", "Requisitos, carencias y un CV adaptado"],
-  ["apply", "Preparar aplicación (/apply)", "CV y carta a medida con el agente"],
-  ["assisted", "Aplicar asistido", "Abre el formulario y lo rellena"],
+  ["open", "Open the posting", "See the ranking and choose what to do"],
+  ["analyze", "Analyze fit and tailor CV", "Requirements, gaps and a tailored CV"],
+  ["apply", "Prepare application (/apply)", "Tailored CV and cover letter with the agent"],
+  ["assisted", "Assisted apply", "Opens the form and fills it in"],
 ];
 
 /** Add a posting from its link; when it is stored (and ranked), hand its key to the chosen next step. */
@@ -47,32 +47,32 @@ export function AddJobModal({ initialUrl = "", onClose, onAdded }: {
   };
 
   return (
-    <Modal title="Añadir una oferta por enlace" onClose={onClose}>
+    <Modal title="Add a job by link" onClose={onClose}>
       <form className="space-y-4 text-sm" onSubmit={(e) => { e.preventDefault(); if (valid) add.mutate(); }}>
         <div>
-          <label className="label">Enlace de la oferta</label>
+          <label className="label">Job link</label>
           <input className="input" autoFocus placeholder="https://…" value={url} disabled={runId != null} onChange={(e) => setUrl(e.target.value)} />
           <p className="muted mt-1 text-xs">
-            LinkedIn, InfoJobs, Greenhouse, Lever, la web de la empresa… Saca título, empresa, ubicación y fechas de la página; si no
-            puede, usa la IA o lo que escribas abajo.
+            LinkedIn, InfoJobs, Greenhouse, Lever, the company website… The title, company, location and dates are read from the page;
+            if that fails, the AI or whatever you type below is used.
           </p>
         </div>
 
         <button type="button" className="text-xs text-indigo-700 hover:underline dark:text-indigo-300" onClick={() => setMore(!more)}>
-          {more ? "Ocultar datos opcionales" : "Añadir título, empresa o el texto de la oferta (opcional)"}
+          {more ? "Hide optional details" : "Add title, company or the posting text (optional)"}
         </button>
         {more && (
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="label">Puesto</label>
+              <label className="label">Role</label>
               <input className="input" value={title} disabled={runId != null} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div>
-              <label className="label">Empresa</label>
+              <label className="label">Company</label>
               <input className="input" value={company} disabled={runId != null} onChange={(e) => setCompany(e.target.value)} />
             </div>
             <div className="sm:col-span-2">
-              <label className="label">Texto de la oferta (si la página pide iniciar sesión, como en LinkedIn)</label>
+              <label className="label">Posting text (if the page requires signing in, as on LinkedIn)</label>
               <textarea className="input min-h-28" value={text} disabled={runId != null} onChange={(e) => setText(e.target.value)} />
             </div>
           </div>
@@ -80,11 +80,11 @@ export function AddJobModal({ initialUrl = "", onClose, onAdded }: {
 
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={rank} disabled={runId != null} onChange={(e) => setRank(e.target.checked)} />
-          Rankear con IA al añadirla (encaje, fortalezas y carencias)
+          Rank with AI when adding it (fit, strengths and gaps)
         </label>
 
         <div>
-          <div className="label">Después de añadirla</div>
+          <div className="label">After adding it</div>
           <div className="grid gap-2 sm:grid-cols-2">
             {NEXT.map(([id, label, hint]) => (
               <label key={id} className={`flex cursor-pointer gap-2 rounded-xl border p-2.5 ${next === id ? "border-indigo-400 bg-indigo-50/60 dark:border-indigo-500/60 dark:bg-indigo-500/10" : "border-slate-200 dark:border-slate-800"}`}>
@@ -96,11 +96,11 @@ export function AddJobModal({ initialUrl = "", onClose, onAdded }: {
         </div>
 
         <ErrorBox error={add.error} />
-        {failed && <p className="text-amber-700 dark:text-amber-400">No se pudo añadir: revisa el registro de arriba. Puedes escribir el puesto y la empresa o pegar el texto y reintentarlo.</p>}
+        {failed && <p className="text-amber-700 dark:text-amber-400">Could not add it: check the log above. You can type the role and company or paste the text and try again.</p>}
         {runId && <RunLog runId={runId} compact onEnd={finished} />}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>Cerrar</button>
-          <button className="btn-primary" disabled={!valid || add.isPending || runId != null}>{runId ? "Añadiendo…" : "Añadir"}</button>
+          <button type="button" className="btn-ghost" onClick={onClose}>Close</button>
+          <button className="btn-primary" disabled={!valid || add.isPending || runId != null}>{runId ? "Adding…" : "Add"}</button>
         </div>
       </form>
     </Modal>

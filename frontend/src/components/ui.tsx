@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { IconAlert, IconInbox, IconX } from "./icons";
 
 export function ScoreBadge({ score, verdict }: { score?: number; verdict?: string }) {
-  if (score == null) return <span className="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">sin rankear</span>;
+  if (score == null) return <span className="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">unranked</span>;
   const style =
     score >= 75
       ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"
@@ -77,7 +77,7 @@ export function Modal({ title, onClose, children, wide, xl }: { title: string; o
           <button
             className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             onClick={onClose}
-            aria-label="Cerrar"
+            aria-label="Close"
           >
             <IconX />
           </button>

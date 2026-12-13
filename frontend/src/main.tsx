@@ -33,15 +33,15 @@ const queryClient = new QueryClient({
 });
 
 const NAV = [
-  { to: "/", label: "Panel", icon: IconDashboard },
-  { to: "/ofertas", label: "Ofertas", icon: IconBriefcase },
-  { to: "/perfiles", label: "Perfiles de búsqueda", icon: IconSearch },
-  { to: "/mi-perfil", label: "Mi perfil", icon: IconUser },
+  { to: "/", label: "Dashboard", icon: IconDashboard },
+  { to: "/jobs", label: "Jobs", icon: IconBriefcase },
+  { to: "/search-profiles", label: "Search profiles", icon: IconSearch },
+  { to: "/profile", label: "My profile", icon: IconUser },
   { to: "/pipeline", label: "Pipeline", icon: IconKanban },
-  { to: "/aplicar", label: "Aplicar", icon: IconSend },
-  { to: "/portales", label: "Portales", icon: IconGlobe },
-  { to: "/agentes", label: "Agentes", icon: IconBot },
-  { to: "/ajustes", label: "Ajustes de IA", icon: IconSparkles },
+  { to: "/apply", label: "Apply", icon: IconSend },
+  { to: "/portals", label: "Portals", icon: IconGlobe },
+  { to: "/agents", label: "Agents", icon: IconBot },
+  { to: "/settings", label: "AI settings", icon: IconSparkles },
 ];
 
 type Theme = "light" | "dark" | "system";
@@ -72,12 +72,12 @@ function useTheme() {
 function ThemeToggle({ className = "" }: { className?: string }) {
   const [theme, setTheme] = useTheme();
   const options = [
-    { value: "light", label: "Claro", icon: IconSun },
-    { value: "system", label: "Sistema", icon: IconMonitor },
-    { value: "dark", label: "Oscuro", icon: IconMoon },
+    { value: "light", label: "Light", icon: IconSun },
+    { value: "system", label: "System", icon: IconMonitor },
+    { value: "dark", label: "Dark", icon: IconMoon },
   ] as const;
   return (
-    <div role="radiogroup" aria-label="Tema" className={`inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/70 ${className}`}>
+    <div role="radiogroup" aria-label="Theme" className={`inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800/70 ${className}`}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -106,7 +106,7 @@ function Brand() {
       </div>
       <div className="leading-tight">
         <div className="text-[0.95rem] font-semibold tracking-tight">JobPilot</div>
-        <div className="text-[0.7rem] text-slate-500 dark:text-slate-400">Tu copiloto de búsqueda</div>
+        <div className="text-[0.7rem] text-slate-500 dark:text-slate-400">Your job-search copilot</div>
       </div>
     </div>
   );
@@ -159,7 +159,7 @@ function Layout() {
             ))}
           </nav>
           <div className="hidden border-t border-slate-200/70 p-4 md:block dark:border-slate-800/80">
-            <div className="mb-2 text-[0.7rem] font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Tema</div>
+            <div className="mb-2 text-[0.7rem] font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">Theme</div>
             <ThemeToggle className="w-full" />
           </div>
         </div>
@@ -168,14 +168,14 @@ function Layout() {
         <div key={location.pathname} className="mx-auto w-full max-w-7xl animate-page-in">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
-            <Route path="/ofertas" element={<JobsPage />} />
-            <Route path="/perfiles" element={<ProfilesPage />} />
-            <Route path="/mi-perfil" element={<ProfilePage />} />
+            <Route path="/jobs" element={<JobsPage />} />
+            <Route path="/search-profiles" element={<ProfilesPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
             <Route path="/pipeline" element={<PipelinePage />} />
-            <Route path="/aplicar" element={<ApplyPage />} />
-            <Route path="/portales" element={<PortalsPage />} />
-            <Route path="/agentes" element={<AgentsPage />} />
-            <Route path="/ajustes" element={<SettingsPage />} />
+            <Route path="/apply" element={<ApplyPage />} />
+            <Route path="/portals" element={<PortalsPage />} />
+            <Route path="/agents" element={<AgentsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Routes>
         </div>
       </main>

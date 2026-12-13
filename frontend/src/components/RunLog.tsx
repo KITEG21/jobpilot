@@ -44,10 +44,10 @@ export function RunLog({ runId, onEnd, compact }: { runId: number; onEnd?: (stat
     <div className="space-y-2">
       <div className="flex items-center gap-2 text-sm">
         <StatusBadge status={status} />
-        {sessionId && <span className="muted font-mono text-xs">sesión {sessionId}</span>}
+        {sessionId && <span className="muted font-mono text-xs">session {sessionId}</span>}
         {status === "running" && (
           <button className="btn-danger ml-auto !py-0.5" onClick={() => api.post(`/runs/${runId}/cancel`)}>
-            Cancelar
+            Cancel
           </button>
         )}
       </div>
@@ -55,7 +55,7 @@ export function RunLog({ runId, onEnd, compact }: { runId: number; onEnd?: (stat
         ref={box}
         className={`overflow-y-auto rounded-xl bg-slate-100 p-3 text-sm dark:bg-slate-950 ${compact ? "max-h-64" : "max-h-[60vh]"}`}
       >
-        {events.length === 0 && <p className="muted">Esperando salida…</p>}
+        {events.length === 0 && <p className="muted">Waiting for output…</p>}
         {events.map((e, i) => (
           <div key={i} className={`whitespace-pre-wrap break-words py-0.5 ${KIND_STYLE[e.kind] ?? ""}`}>
             {e.kind === "tool" ? `→ ${e.text}` : e.text}
@@ -76,7 +76,7 @@ export function StatusBadge({ status }: { status: string }) {
         : status === "cancelled"
           ? "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
           : "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300";
-  const label = { running: "En curso", succeeded: "Completado", failed: "Falló", cancelled: "Cancelado" }[status] ?? status;
+  const label = { running: "Running", succeeded: "Completed", failed: "Failed", cancelled: "Cancelled" }[status] ?? status;
   return (
     <span className={`badge ${style}`}>
       <span className={`size-1.5 rounded-full bg-current ${status === "running" ? "animate-pulse" : "opacity-70"}`} />

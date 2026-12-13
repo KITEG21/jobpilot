@@ -11,7 +11,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
-    let message = `Error ${res.status}`;
+    let message = `Request failed (${res.status})`;
     try {
       const data = await res.json();
       message = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);

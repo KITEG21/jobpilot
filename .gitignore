@@ -7,7 +7,7 @@ frontend/node_modules/
 frontend/dist/
 browser-profile/
 backend/data/
-# Personal data: the live workspace, its backups and exported packages (see README, "Datos")
+# Personal data: the live workspace, its backups and exported packages (see README, "Data")
 /workspace/
 /workspace.bak-*/
 /jobpilot-datos-*.zip

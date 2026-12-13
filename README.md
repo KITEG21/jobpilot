@@ -11,7 +11,165 @@ engine on first start. The workspace files are the source of truth: JobPilot rea
 `SKILL.md`s, and calls the workspace's own tools for every state rule, so `/scrape`, `/rank` and
 `/apply` run from a terminal inside `workspace/` work on the same data.
 
-The UI is in Spanish.
+**Contents:** [Overview](#overview) · [Quick tour](#quick-tour) · [How it fits together](#how-it-fits-together) ·
+[Run](#run) · [Data](#data) · [What it does](#what-it-does) · [Safety notes](#safety-notes)
+
+## Overview
+
+JobPilot automates the repetitive parts of a job search and keeps you in control of the decisions:
+
+- **Find**: saved searches run the portal CLIs and no-code sources on a schedule, with no AI tokens spent.
+- **Filter**: postings are deduplicated against what you have already seen and applied to, then scored against your
+  profile by a cheap model.
+- **Prepare**: a canonical profile generates the master CV; each posting gets a fit analysis, a tailored CV and a cover letter.
+- **Apply**: a visible Chrome fills the form, stops before submitting (unless you opt in), and logs the result.
+- **Track**: everything lands in `job_search_tracker.csv`, shown as a funnel and a kanban.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Dashboard: tracker funnel, best-ranked postings and upcoming deadlines" width="900">
+</p>
+
+## Quick tour
+
+Each page of the UI maps to one step of the search. The sidebar follows the same order.
+
+### Dashboard
+
+The landing page: how many postings are new or ranked, the tracker funnel (drafted → applied → rejected/withdrawn),
+the best-ranked open postings, what closes in the next 7 days, and open postings per portal. Every card links to the page
+where you act on it.
+
+### Jobs
+
+<img src="docs/screenshots/jobs.png" alt="Jobs: filterable list of postings with score and portal" width="900">
+
+All postings found so far (`seen_jobs.json`). Filter by status, search profile, portal or minimum score; select several to
+**rank with AI** or **discard** in bulk. **Add by link** adds a posting you found yourself from its URL (see
+[Adding a posting by link](#adding-a-posting-by-link)). From a posting you can open `/apply`, the fit analysis, or assisted applying.
+
+### Search profiles
+
+<img src="docs/screenshots/search-profiles.png" alt="Search profiles: a saved search with queries, filters and run button" width="900">
+
+A search profile is a saved search per target role: queries, exclusions, portals, recency window, remote-only, and an
+optional schedule. **Run now** runs it immediately; the card shows how many postings are still open. Turn on
+autorank to triage new postings as soon as they arrive. See [How a saved search runs](#how-a-saved-search-runs-no-tokens).
+
+### Pipeline
+
+<img src="docs/screenshots/pipeline.png" alt="Pipeline: kanban of tracker rows by status" width="900">
+
+A kanban over the tracker: **Borrador** (drafted), **Enviada** (applied) and the later states. Moving a card follows
+`/outcome`'s rules (only `status`, `notes` and, when a row leaves `drafted`, `date` change). From a card you can open the
+CV and cover-letter PDFs, redraft them, launch `/interview`, or start assisted applying.
+
+### Apply
+
+<img src="docs/screenshots/apply.png" alt="Apply: autopilot summary, queue and the application ready for review" width="900">
+
+Two ways to apply:
+
+- **Assisted**: pick a drafted application; JobPilot opens the form in a visible Chrome, fills what it can justify, and
+  shows a screenshot plus a table with the source of every value. You review and press **Enviar ahora**.
+- **Autopilot**: applies to your best-ranked postings on a schedule, within daily limits, using the cheapest
+  engine that works (see [Browser agent and autopilot](#browser-agent-and-autopilot)).
+
+### Portals
+
+<img src="docs/screenshots/portals.png" alt="Portals: portal CLIs with enable toggle and supported flags" width="900">
+
+The portal CLIs of the workspace (`.agents/skills/*`): enable or disable each one, see which flags it supports, and run
+a **test search**. **Add portal with an agent** has an agent write a new one (`/add-portal`). No-code sources
+(JSON APIs, RSS, HTML pages, company boards) live on the same page.
+
+### Agents
+
+<img src="docs/screenshots/agents.png" alt="Agents: workflow launcher and run history" width="900">
+
+Runs any framework workflow (`/scrape`, `/rank`, `/apply`, `/outcome`, `/interview`…) with the CLI agent you choose, with
+live output. Every run, including the background tasks of the other pages, is kept in the history.
+
+### AI settings
+
+<img src="docs/screenshots/ai-settings.png" alt="AI settings: provider status and models" width="900">
+
+Shows which providers are configured (API keys in `backend/.env`, CLI agents detected on `PATH`), lets you send a test
+call, and sets the provider order, with fallback, for each kind of task.
+
+### My profile
+
+Not pictured, since it shows personal data. It holds your canonical profile, the CV studio (preview, chat and design
+bar), the LinkedIn, GitHub and portfolio optimizers, the vacancy analyzer and the cross-channel audit. See
+[Profile and CV optimizer](#profile-and-cv-optimizer).
+
+## How it fits together
+
+### The job search, end to end
+
+```mermaid
+flowchart LR
+    subgraph Find
+        P["Search profiles<br/>(queries, schedule)"] --> S["Scrape<br/>portal CLIs + sources<br/>(no tokens)"]
+        L["Add by link"] --> N
+        S --> D["Dedup against<br/>seen_jobs + tracker"] --> N["Jobs<br/>status: new"]
+    end
+    subgraph Filter
+        N --> R["Rank / triage<br/>(cheap AI)"] --> RK["Ranked jobs<br/>score + fit"]
+    end
+    subgraph Prepare
+        RK --> A["/apply<br/>tailored CV + cover letter"] --> DR["Pipeline: drafted"]
+    end
+    subgraph Apply
+        DR --> AP["Apply<br/>assisted or autopilot"] --> AD["Pipeline: applied"]
+    end
+    AD --> O["/outcome · /interview"]
+```
+
+1. **Search.** A search profile runs every enabled portal and source for each query. Results older than the recency window
+   are dropped, then deduplicated against `seen_jobs.json` and the tracker, so you never see the same posting twice.
+2. **Rank.** New postings are fetched (portal CLI first, then `fetch_page.py`, which honors `robots.txt`), cleaned of
+   injection attempts and scored 0–100 against your profile. The model only gets the text as untrusted data.
+3. **Prepare.** For the postings worth it, `/apply` writes a tailored CV and cover letter and creates a `drafted` row in
+   the tracker. The files are the ones assisted applying uploads later.
+4. **Apply.** You review the filled form (or let the autopilot do it within its limits). A confirmed submission moves the
+   row to `applied`.
+5. **Follow up.** `/outcome` records rejections, interviews and withdrawals; `/interview` prepares for the next round.
+
+### Architecture
+
+```mermaid
+flowchart TB
+    UI["Frontend<br/>React + Vite · :5173"] -- "/api proxy" --> API["Backend<br/>FastAPI · :8000"]
+    API --> DB[("jobpilot.db<br/>profiles, runs, audits")]
+    API --> WS["workspace/<br/>tracker, seen_jobs, CVs, profile"]
+    API --> AI["AI providers<br/>APIs + CLI agents"]
+    API --> BR["Playwright + Chrome<br/>assisted applying"]
+    ENG["engine/<br/>tools, portal CLIs, workflows"] -. "copied on first start" .-> WS
+    API -- "calls the workspace's own tools" --> WS
+```
+
+The workspace files are the source of truth. JobPilot reads and writes them through the engine's own tools, so a terminal
+session inside `workspace/` and the UI always see the same data. The database only stores what the framework has no
+file for: search profiles, sources, audits, run history and application sessions.
+
+### Which engine applies to a form
+
+```mermaid
+flowchart TD
+    S["Start application"] --> Q{"Site in the per-site table?"}
+    Q -- "LinkedIn, Indeed, Glassdoor" --> CC["Claude in Chrome<br/>your own Chrome and sessions"]
+    Q -- "Workday, iCIMS, Taleo…" --> AG["Agent<br/>Claude Code + Playwright MCP"]
+    Q -- "everything else" --> CO["Code<br/>JobPilot's Playwright code"]
+    CO --> G{"Stuck?"}
+    G -- "yes" --> AG
+    G -- "no" --> RV["Stop for review"]
+    AG --> RV
+    CC --> RV
+    CO -. "CAPTCHA / sign-in" .-> H["You solve it, the run resumes"]
+```
+
+The defaults are editable in Apply → Autopilot → Settings. The code path costs no agent tokens; the agent receives
+a short brief with the fields already decided and has a hard spending cap.
 
 ## Run
 
@@ -31,7 +189,7 @@ pnpm dev                      # http://localhost:5173 (proxies /api to :8000)
 
 On Windows, `run.bat` starts both.
 
-## Datos
+## Data
 
 | Where | What | In git |
 |---|---|---|
@@ -40,13 +198,13 @@ On Windows, `run.bat` starts both.
 | `backend/jobpilot.db` | Search profiles, no-code sources, profile audits, run history, assisted-apply sessions | no |
 
 On first start, if `workspace/` does not exist, the backend copies `engine/` into it and installs the
-portal CLIs' dependencies; then run `/setup` with a CLI agent (Agentes) to fill in your profile.
+portal CLIs' dependencies; then run `/setup` with a CLI agent (Agents) to fill in your profile.
 
 Moving your data (stop the backend first for `import`):
 
 ```bash
 cd backend
-uv run python -m app.cli export [destino.zip]     # workspace/ + jobpilot.db; also «Exportar copia» in Ajustes de IA
+uv run python -m app.cli export [destination.zip]     # workspace/ + jobpilot.db; also "Export backup" in AI settings
 uv run python -m app.cli import <archivo.zip>     # restore on another machine
 uv run python -m app.cli import <carpeta ai-job-search>   # bring in an existing ai-job-search workspace
 ```
@@ -59,20 +217,20 @@ the database, if the package carries one) is renamed to `.bak-<date>`. Exports l
 
 | Page | What it does | Where the data lives |
 |---|---|---|
-| Panel | Tracker funnel, best-ranked postings, deadlines in the next 7 days | tracker + seen_jobs |
-| Ofertas | Filter postings by status, profile, portal or score. Bulk AI triage and discard. **Add a posting by its link** (see below). From a posting: `/apply`, fit analysis and tailored CV, or assisted applying | `seen_jobs.json` |
-| Perfiles de búsqueda | Saved searches (queries, exclusions, portals, recency, schedule, autorank) | JobPilot DB + a generated block in `search-queries.md` |
-| Mi perfil → Perfil | Your canonical profile, the source of truth: generated by the AI from the engine's profile files, CV, LinkedIn export, GitHub and portfolio, then edited in a form. «Aplicar al motor» regenerates `01-candidate-profile.md`, CLAUDE.md's Candidate Profile section and the master CV (backups in `profile/.versions/`). When agents later add facts to those files, it offers to fold them back in | `workspace/profile/profile.json` |
-| Mi perfil → CV / LinkedIn / Portafolio | CV: preview and download the master CV PDF compiled from the profile, and shape it in a chat («quiero que tenga una sola página», «estilo más clásico», «pon los proyectos antes») or with the quick design bar (pages, style, color, font); see «CV chat» below. LinkedIn: section-by-section changes (now vs proposed) to paste, deep links to each edit screen, a ready-made brief for Claude in Chrome that asks before saving each change, or «Aplicarlo automáticamente con Claude», which types every pending change in and records the outcome of each (opt-in; LinkedIn's terms forbid automation, see Safety notes). Portfolio: per-page instructions with ready copy, exportable as Markdown | `profile/*_plan.json` |
-| Mi perfil → CV / LinkedIn / GitHub / Portafolio (optimizador) | CV: ATS checks and keyword match, then a technical-recruiter review (skills by category, rewritten bullets you can edit and apply to the profile). LinkedIn: section scorecard from the export, before vs after the plan, history across exports. GitHub: 4 × 10 scorecard, bio, profile README, what to pin, per-repo fixes. Portfolio: project case studies in Markdown | `profile/*.json`, `profile/case_studies/` |
-| Mi perfil → Vacantes | Analyze a posting (saved, URL or pasted): required vs preferred, met or not with evidence, match score, gap severity, red flags, strategy, cover-letter points. Then a CV tailored to it, without touching the master CV | `profile/jobs/`, `cv/tailored/` |
-| Mi perfil → Auditoría | Audit of your CV, LinkedIn export, GitHub and portfolio against your search profiles: scores, improvements, inconsistencies between channels, ready-to-paste drafts, and facts to add to your profile | JobPilot DB; confirmed facts go to `01-candidate-profile.md` |
-| Documentos (in a posting or a Pipeline card) | Preview the CV and cover letter PDFs, browse and restore earlier versions, and redraft one or both with `/redraft`: from your current profile, optionally with your own instructions and a full review | the tracker row's files; history in `<folder>/.versions/` |
+| Dashboard | Tracker funnel, best-ranked postings, deadlines in the next 7 days | tracker + seen_jobs |
+| Jobs | Filter postings by status, profile, portal or score. Bulk AI triage and discard. **Add a posting by its link** (see below). From a posting: `/apply`, fit analysis and tailored CV, or assisted applying | `seen_jobs.json` |
+| Search profiles | Saved searches (queries, exclusions, portals, recency, schedule, autorank) | JobPilot DB + a generated block in `search-queries.md` |
+| My profile → Profile | Your canonical profile, the source of truth: generated by the AI from the engine's profile files, CV, LinkedIn export, GitHub and portfolio, then edited in a form. "Apply to the engine" regenerates `01-candidate-profile.md`, CLAUDE.md's Candidate Profile section and the master CV (backups in `profile/.versions/`). When agents later add facts to those files, it offers to fold them back in | `workspace/profile/profile.json` |
+| My profile → CV / LinkedIn / Portfolio | CV: preview and download the master CV PDF compiled from the profile, and shape it in a chat ("I want it to be a single page", "a more classic style", "put the projects first") or with the quick design bar (pages, style, color, font); see "CV chat" below. LinkedIn: section-by-section changes (now vs proposed) to paste, deep links to each edit screen, a ready-made brief for Claude in Chrome that asks before saving each change, or "Aplicarlo automáticamente con Claude", which types every pending change in and records the outcome of each (opt-in; LinkedIn's terms forbid automation, see Safety notes). Portfolio: per-page instructions with ready copy, exportable as Markdown | `profile/*_plan.json` |
+| My profile → CV / LinkedIn / GitHub / Portfolio (optimizer) | CV: ATS checks and keyword match, then a technical-recruiter review (skills by category, rewritten bullets you can edit and apply to the profile). LinkedIn: section scorecard from the export, before vs after the plan, history across exports. GitHub: 4 × 10 scorecard, bio, profile README, what to pin, per-repo fixes. Portfolio: project case studies in Markdown | `profile/*.json`, `profile/case_studies/` |
+| My profile → Vacancies | Analyze a posting (saved, URL or pasted): required vs preferred, met or not with evidence, match score, gap severity, red flags, strategy, cover-letter points. Then a CV tailored to it, without touching the master CV | `profile/jobs/`, `cv/tailored/` |
+| My profile → Audit | Audit of your CV, LinkedIn export, GitHub and portfolio against your search profiles: scores, improvements, inconsistencies between channels, ready-to-paste drafts, and facts to add to your profile | JobPilot DB; confirmed facts go to `01-candidate-profile.md` |
+| Documents (in a posting or a Pipeline card) | Preview the CV and cover letter PDFs, browse and restore earlier versions, and redraft one or both with `/redraft`: from your current profile, optionally with your own instructions and a full review | the tracker row's files; history in `<folder>/.versions/` |
 | Pipeline | Kanban of the tracker. Status and dated notes follow `/outcome`'s rules. Open the CV/letter PDFs, launch `/interview`, start assisted applying from a draft | `job_search_tracker.csv` |
-| Aplicar | Assisted applying in a visible Chrome: the code fills what it can justify, Claude Code in the browser finishes where it gets stuck, stops before submitting unless auto-submit is on, records the submission in the tracker. Autopilot: applies to the best-ranked postings on a schedule, within daily limits | JobPilot DB + tracker |
-| Portales | Portal CLIs: enable or disable them (edits `enabled:`), run a test search, create a portal with `/add-portal`. No-code sources: JSON APIs, RSS, HTML pages, Greenhouse/Lever/Ashby/Workable company boards | `.agents/skills/*/SKILL.md` + JobPilot DB |
-| Agentes | Run any framework workflow with Claude Code, Codex, OpenCode or Gemini CLI, with live output; continue a session | workspace |
-| Ajustes de IA | Provider status and test call, per-task provider order with fallback | `.env` + JobPilot DB |
+| Apply | Assisted applying in a visible Chrome: the code fills what it can justify, Claude Code in the browser finishes where it gets stuck, stops before submitting unless auto-submit is on, records the submission in the tracker. Autopilot: applies to the best-ranked postings on a schedule, within daily limits | JobPilot DB + tracker |
+| Portals | Portal CLIs: enable or disable them (edits `enabled:`), run a test search, create a portal with `/add-portal`. No-code sources: JSON APIs, RSS, HTML pages, Greenhouse/Lever/Ashby/Workable company boards | `.agents/skills/*/SKILL.md` + JobPilot DB |
+| Agents | Run any framework workflow with Claude Code, Codex, OpenCode or Gemini CLI, with live output; continue a session | workspace |
+| AI settings | Provider status and test call, per-task provider order with fallback | `.env` + JobPilot DB |
 
 ### AI providers
 
@@ -99,7 +257,7 @@ There are two kinds of AI work:
 
 ### Adding a posting by link
 
-Ofertas → «Añadir por enlace» (or `/ofertas?url=<link>`, handy as a bookmarklet):
+Jobs → "Add by link" (or `/jobs?url=<link>`, handy as a bookmarklet):
 
 1. Title, company, location, publication date and deadline come from the page's schema.org `JobPosting`, which most
    job sites and every major ATS publish; else from the page title; else the cheap `rank_triage` model reads the posting.
@@ -110,7 +268,7 @@ Ofertas → «Añadir por enlace» (or `/ofertas?url=<link>`, handy as a bookmar
 2. `tools/scrape_state.py` dedups and stores it like a scraped posting (`fit: high`, the matching portal when there is
    one, so `/rank` can use its CLI). A posting already in the tracker as applied is refused; one already seen is opened.
 3. It is ranked right away (optional), with the pasted text when the page cannot be fetched.
-4. Then the flow you chose: open the posting, analyze the fit and tailor the CV (Mi perfil → Vacantes, started
+4. Then the flow you chose: open the posting, analyze the fit and tailor the CV (My profile → Vacancies, started
    automatically), prepare the application with `/apply`, or start assisted applying.
 
 ### How a saved search runs (no tokens)
@@ -139,11 +297,11 @@ One declarative config covers JSON APIs, RSS/Atom feeds and HTML pages:
 - a URL, which may contain `{query}` and `{location}`
 - the path to the result list, or a CSS selector per result for HTML
 - a field mapping
-- an optional title regex, e.g. WWR's «Company: Role»
+- an optional title regex, e.g. WWR's "Company: Role"
 
 A feed without `{query}` is read once per run and filtered by title against the profile's queries.
 
-Company boards take a list of ATS slugs. «Detectar» turns a careers URL into a slug.
+Company boards take a list of ATS slugs. "Detect" turns a careers URL into a slug.
 
 Presets: Remotive, Remote OK, Himalayas, Arbeitnow, and We Work Remotely (back-end and full-stack).
 
@@ -163,15 +321,15 @@ possibly stale search index. Enabled sources are also listed in `search-queries.
 2. **Review** with the `profile_audit` AI. The system prompt is the framework's accuracy rules plus
    `01-candidate-profile.md`, `CLAUDE.md` and `03-writing-style.md`. The market signal comes from
    the gaps and strengths recorded on each search profile's best-ranked postings.
-3. **Review language**: Spanish (`REPORT_LANGUAGE`). Drafts are in each channel's language.
+3. **Review language**: English by default (`REPORT_LANGUAGE`). Drafts are in each channel's language.
 4. **Write-back** of confirmed facts is additive only, like `/expand` Step 5. Each one is appended
    at the end of `## Independent Projects` or `## Technical Skills`; duplicates are skipped.
-5. **«Instalar /audit-profile»** copies [workspace-addons/audit-profile.md](workspace-addons/audit-profile.md)
+5. **"Install /audit-profile"** copies [workspace-addons/audit-profile.md](workspace-addons/audit-profile.md)
    to `.claude/commands/`, so terminal agents can run the same audit.
 
 ### CV chat
 
-Mi perfil → CV turns requests into a **CV spec** (`profile/cv_spec.json`): page limit, moderncv style and color, font
+My profile → CV turns requests into a **CV spec** (`profile/cv_spec.json`): page limit, moderncv style and color, font
 size, margins, section order and visibility, which roles and projects appear and with how many bullets, and CV-only
 rewordings of the summary, headline and bullets. The profile stays the source of truth: the chat never edits it.
 
@@ -186,28 +344,28 @@ rewordings of the summary, headline and bullets. The profile stays the source of
    projects… Steps that would not change this CV are skipped.
 4. `tools/verify_layout.py` reports orphaned entries, holes and a thin last page when Poppler with word boxes is on
    PATH.
-5. The spec also becomes a «CV preferences» block in CLAUDE.md's Candidate Profile, so `/apply` and `/redraft` follow
-   it (it overrides the default two pages of `05-cv-templates.md`); tailored CVs from «Vacantes» use it too.
+5. The spec also becomes a "CV preferences" block in CLAUDE.md's Candidate Profile, so `/apply` and `/redraft` follow
+   it (it overrides the default two pages of `05-cv-templates.md`); tailored CVs from "Vacancies" use it too.
 
-Every change can be undone; «Restablecer» returns to the default design.
+Every change can be undone; "Reset" returns to the default design.
 
 ### Profile and CV optimizer
 
 Seven career skills, each split into deterministic checks (no AI: reproducible, so before and after can be compared)
 and an AI pass that may only use facts from your sources. Every AI rewrite then goes through a truth check: numbers
-and skills your profile never states are flagged as «revisa antes de usarlo». The code is in
+and skills your profile never states are flagged as "check before using". The code is in
 [backend/app/features/optimizer/](backend/app/features/optimizer/); the AI work uses the `profile_audit` task route.
 
 | Skill | Deterministic part | AI part |
 |---|---|---|
 | tech-resume-optimizer + resume-ats-optimizer | ATS checks on the CV file (format, extractable text, icon glyphs, standard sections, contact in the body, one date format, length, duty openers, measurable bullets) and keyword counts for your search profiles' terms | Skills by category, bullets as verb + technical what + scale + technology (with `[X]` placeholders, never invented figures), projects to feature, keyword placements, honest gaps |
-| LinkedIn Profile Optimizer | Parses the PDF export (English, Spanish, Portuguese headings) and scores headline, About, experience and skills against a rule catalogue weighted for a job search; Featured, photo/banner and recommendations only from your answers, otherwise «not assessed». The plan's changes are re-scored to show the projected result | The LinkedIn plan now follows the method (headline blocks and tests, five-move About, duty to result) and addresses the findings in priority order |
+| LinkedIn Profile Optimizer | Parses the PDF export (English, Spanish, Portuguese headings) and scores headline, About, experience and skills against a rule catalogue weighted for a job search; Featured, photo/banner and recommendations only from your answers, otherwise "not assessed". The plan's changes are re-scored to show the projected result | The LinkedIn plan now follows the method (headline blocks and tests, five-move About, duty to result) and addresses the findings in priority order |
 | github-profile | README, metadata, pinned repos (needs `GITHUB_TOKEN` for GraphQL; otherwise your top 6 repos) and activity, 10 points each | Bio, profile README, repos to pin (only existing ones), description/topics/README gaps per repo |
 | portfolio-case-study-writer | — | Overview, problem, approach, architecture and decisions, solution, results, learnings; missing facts become questions for you. Reads the repo's README, languages and top-level files |
 | job-description-analyzer | Match = 70 % required + 30 % preferred (met = 1, partial = 0.5), with the skill's bands; a critical gap overrides the band. Keyword coverage of your profile | Requirement classification and grading with evidence, keywords in the posting's wording, strengths, gap strategies, red flags, what to lead with |
-| resume-tailor | Applies the AI's edits to a copy of the profile: it can reorder roles, bullets and skills and pick projects, but never add a role. Keyword coverage before → after. Follows the master CV's design, with per-posting overrides (page limit, font, hidden sections) fitted without AI like the CV chat | Summary, skill order, bullet order and wording for the posting. Writes `cv/tailored/<analysis>.tex` (+ PDF) with the master CV's preamble. **Feedback**: a chat under the tailored CV revises it («una sola página», «destaca Python», «resumen más directo»), with the same truth checks; every revision can be undone |
+| resume-tailor | Applies the AI's edits to a copy of the profile: it can reorder roles, bullets and skills and pick projects, but never add a role. Keyword coverage before → after. Follows the master CV's design, with per-posting overrides (page limit, font, hidden sections) fitted without AI like the CV chat | Summary, skill order, bullet order and wording for the posting. Writes `cv/tailored/<analysis>.tex` (+ PDF) with the master CV's preamble. **Feedback**: a chat under the tailored CV revises it ("one page only", "highlight Python", "a more direct summary"), with the same truth checks; every revision can be undone |
 
-The cross-channel audit (Auditoría) now receives the same automated checks and scores grounded on them.
+The cross-channel audit (Audit) now receives the same automated checks and scores grounded on them.
 
 Credits. The methods are adapted, in our own code and prompts, from: [LinkedIn Profile Optimizer](https://github.com/borghei/Claude-Skills/tree/main/tools/linkedin/linkedin-profile-optimizer)
 by Amin Borghei (MIT + Commons Clause: you may not sell a product or service whose value derives substantially from it);
@@ -221,11 +379,11 @@ JobPilot uses each where it pays ([backend/app/features/browser_agent/](backend/
 
 | Engine | What drives the browser | Used for |
 |---|---|---|
-| Código | JobPilot's Playwright code (navigate, cookie banners, ATS forms, filling) | Every site by default. No agent tokens: only the one-shot `form_answers` call |
-| Agente | Claude Code attached to JobPilot's Chrome through [Playwright MCP](https://github.com/microsoft/playwright-mcp) over its DevTools port | Where the code gets stuck: no form found, required fields it could not fill, a next step after «submit». It starts on the tab the code prepared, with the fields already filled |
+| Code | JobPilot's Playwright code (navigate, cookie banners, ATS forms, filling) | Every site by default. No agent tokens: only the one-shot `form_answers` call |
+| Agent | Claude Code attached to JobPilot's Chrome through [Playwright MCP](https://github.com/microsoft/playwright-mcp) over its DevTools port | Where the code gets stuck: no form found, required fields it could not fill, a next step after "submit". It starts on the tab the code prepared, with the fields already filled |
 | Claude in Chrome | `claude --chrome`, in your own Chrome with your sessions (the extension must be connected) | Sites that block automated browsers or whose flows the code cannot read: LinkedIn Easy Apply, Indeed, Glassdoor, and any site whose automated window gets a verification page |
 
-The per-site table is editable in Aplicar → Piloto automático → Ajustes (defaults: LinkedIn, Indeed and Glassdoor →
+The per-site table is editable in Apply → Autopilot → Settings (defaults: LinkedIn, Indeed and Glassdoor →
 Claude in Chrome; Workday, SuccessFactors, iCIMS, Taleo → agent). How the code keeps the agent cheap:
 
 - It does all it can first and hands over a short brief: the values already decided per field, answers to common
@@ -235,13 +393,13 @@ Claude in Chrome; Workday, SuccessFactors, iCIMS, Taleo → agent). How the code
   snapshot per page change and no exploring.
 - Each pass has a model (Haiku, Sonnet, Opus) and a hard spending cap (`--max-budget-usd`), and ends with a JSON
   report (`submitted`, `ready`, `needs_human`, `external`, `failed`) that the code acts on. An `external` report from
-  LinkedIn («apply on company site») sends the cheap code path to the company's ATS.
+  LinkedIn ("apply on company site") sends the cheap code path to the company's ATS.
 - The cost of each pass is shown on the application.
 
 The **autopilot** takes ranked postings with score ≥ the minimum, not applied to and not attempted in the last week,
 best first; uses the `/apply` draft's CV and letter (or runs `/apply` first, or uses the master CV); runs the pipeline
-without waiting for you; pauses between applications; and stops at the per-run and daily limits. With «Enviar sin
-revisión» off, everything is left filled for one-click review in Aplicar. Postings that need you (CAPTCHA, sign-in,
+without waiting for you; pauses between applications; and stops at the per-run and daily limits. With "Submit without
+review" off, everything is left filled for one-click review in Apply. Postings that need you (CAPTCHA, sign-in,
 a question your profile does not answer) stay there with what is missing.
 
 Requirements: Claude Code on PATH and `npx` (Node) for Playwright MCP; for Claude in Chrome, the Claude extension
@@ -254,23 +412,23 @@ is downloaded) and a separate persistent profile in `browser-profile/`. You sign
 Gupy and similar sites once, in that window.
 
 1. **Reach the form** ([navigate.py](backend/app/features/applications/navigate.py)). From the
-   posting page it clicks the button that opens the application («Apply», «Easy Apply»,
-   «Candidatar-se», «Postular»…; never «Apply with LinkedIn» or a form's own submit button) and
+   posting page it clicks the button that opens the application ("Apply", "Easy Apply",
+   "Candidatar-se", "Postular"…; never "Apply with LinkedIn" or a form's own submit button) and
    follows it into a new tab if needed. When the page links a single ATS posting (Greenhouse, Lever,
    Ashby, Workable, SmartRecruiters, Recruitee, BambooHR, Workday, Gupy, Teamtailor, Jobvite, Breezy,
    Personio), it goes straight there: the real form lives on the ATS, which rarely puts bot checks in
    front of it. Cookie banners are closed with their *reject* /
-   necessary-only button, never «Accept».
+   necessary-only button, never "Accept".
    - **Human checks are yours.** Cloudflare / Turnstile, hCaptcha, reCAPTCHA, DataDome and
      PerimeterX gates (detected through frames, including those in closed shadow roots) and sign-in
-     pages pause the run: the window comes to the front, the Aplicar page says what is needed, and
-     the run carries on by itself once you are through (up to 10 minutes; then «Releer formulario»).
+     pages pause the run: the window comes to the front, the Apply page says what is needed, and
+     the run carries on by itself once you are through (up to 10 minutes; then "Re-read form").
      JobPilot never clicks a verification checkbox, nor hides that its window is automated, so some
      sites will not let it through. Invisible reCAPTCHA v3 badges are ignored.
-   - **«Continuar en mi navegador»** opens the application in your default browser for those sites.
-     The «Kit para rellenar a mano» panel lists your contact data, the CV / cover-letter paths and
+   - **"Continue in my browser"** opens the application in your default browser for those sites.
+     The "Fill-it-yourself kit" panel lists your contact data, the CV / cover-letter paths and
      answers to common questions (summary, motivation, salary, notice period, work permit…) drafted
-     by the `form_answers` AI for this posting, each with a copy button; then «Ya está enviada».
+     by the `form_answers` AI for this posting, each with a copy button; then "Already submitted".
 2. **Read the form.** Greenhouse, Lever (`/apply`), Ashby (`/application`), Workable, Gupy,
    LinkedIn and generic pages are detected. Fields are read across iframes, including labels,
    radio groups, selects and `maxlength`.
@@ -285,20 +443,20 @@ Gupy and similar sites once, in that window.
 4. **Never touched**: demographic and identity questions, consent and terms checkboxes, CAPTCHAs, passwords.
    They are listed for you to answer in the window.
 5. **Stop for review.** You see a screenshot and a field table with the source of each value
-   (contact, document, AI, edited, yours). You can edit values, or click «Releer formulario» after
+   (contact, document, AI, edited, yours). You can edit values, or click "Re-read form" after
    moving to the next step of a multi-page form (e.g. Easy Apply).
 6. **Submit**:
-   - «Enviar ahora» clicks the form's submit button after a confirmation dialog. It records the
+   - "Submit now" clicks the form's submit button after a confirmation dialog. It records the
      submission only if the page shows a confirmation message.
-   - «Ya está enviada» records a submission you made yourself.
+   - "Already submitted" records a submission you made yourself.
    - Either way the tracker row moves to `applied`, following `/outcome`'s rules, or a row is
      appended. Run `/outcome` afterwards to archive the posting.
 
 ## Safety notes
 
 - Automation is opt-in. By default nothing is submitted without you, consent boxes are left to you and demographic
-  questions are only ever answered with an explicit «prefer not to say» option. «Enviar sin revisión» and «Aceptar
-  casillas obligatorias» are standing choices you make in Piloto automático. CAPTCHAs and human-verification checks
+  questions are only ever answered with an explicit "prefer not to say" option. "Submit without review" and "Accept required
+  checkboxes" are standing choices you make in Autopilot. CAPTCHAs and human-verification checks
   are never solved: the application stops and waits for you.
 - LinkedIn's User Agreement forbids bots and automated activity, including on your own profile and applications.
   Automating it (profile edits or Easy Apply) can get the account restricted. JobPilot keeps it slow and capped, but
@@ -328,13 +486,12 @@ The tests run against a temporary workspace and never touch yours. The form test
 Chrome against local HTML forms. They copy the configured workspace's
 `tools/` to check the integration with `scrape_state.py`, `rank_state.py` and `posting_guard.py`.
 
-## Roadmap
+## Future plans
 
-- [x] Phase 1–3: workspace adapter, multi-AI layer, workflow runner, search profiles, scheduler, AI triage, UI
-- [x] Phase 4: no-code sources (JSON, RSS, HTML) and company boards (Greenhouse, Lever, Ashby, Workable)
-- [x] Phase 5: profile audit (CV, LinkedIn PDF, GitHub, portfolio), additive write-back to `01-candidate-profile.md`, `/audit-profile` command
-- [x] Phase 6: assisted applying with Playwright (stops before submit), recorded in the tracker like `/outcome`
-- [x] Phase 7: built-in engine (`engine/`), local `workspace/`, data import/export
-- [x] Phase 10: CV chat (design spec, automatic page fitting, CV preferences for the agents)
-- [x] Phase 9: browser agent (Claude Code over Playwright MCP / Claude in Chrome) and autopilot
-- [x] Phase 8: profile and CV optimizer (ATS, tech CV, LinkedIn scorecard, GitHub, case studies, vacancy analysis, tailored CV)
+Ideas under consideration, not commitments:
+
+- **UI refresh**: a more polished, consistent interface, with better navigation and responsive layouts.
+- **Better tracking of applied jobs**: a clearer pipeline view (applied, interview, offer, rejected), status history, follow-up reminders and per-application notes.
+- **MCP integrations**: expose JobPilot as an MCP server and connect external services (email, calendar, job boards, document storage) through MCPs.
+- **Performance**: faster scraping, ranking and page loads, with more caching and less repeated work.
+- **Token usage**: smaller prompts, caching of intermediate results, cheaper models for triage and routing, and usage reporting per workflow.

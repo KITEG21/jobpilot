@@ -5,13 +5,13 @@ import { ErrorBox, PageHeader } from "../components/ui";
 import { api, startWorkflow, type ProviderInfo, type Run } from "../lib/api";
 
 const HINTS: Record<string, string> = {
-  scrape: "opcional: área (p. ej. «data») o «broad»",
-  rank: "opcional: área, --all, --limit N",
-  apply: "URL de la oferta",
-  interview: "empresa y rol",
-  outcome: "opcional: empresa, «followup» o «stale»",
-  expand: "opcional: URL de GitHub u otro perfil",
-  "add-portal": "URL del portal",
+  scrape: "optional: area (e.g. \"data\") or \"broad\"",
+  rank: "optional: area, --all, --limit N",
+  apply: "posting URL",
+  interview: "company and role",
+  outcome: "optional: company, \"followup\" or \"stale\"",
+  expand: "optional: GitHub URL or another profile",
+  "add-portal": "portal URL",
 };
 
 export default function AgentsPage() {
@@ -36,7 +36,7 @@ export default function AgentsPage() {
 
   return (
     <div>
-      <PageHeader title="Agentes" subtitle="Ejecuta los workflows del framework en el workspace con el agente CLI que elijas. La salida se ve en vivo." />
+      <PageHeader title="Agents" subtitle="Run the framework's workflows in the workspace with the CLI agent of your choice. Output streams live." />
       <div className="card mb-6">
         <form className="grid gap-3 md:grid-cols-[1fr_2fr_1fr_auto] md:items-end" onSubmit={(e) => { e.preventDefault(); start.mutate(undefined); }}>
           <div>
@@ -46,24 +46,24 @@ export default function AgentsPage() {
             </select>
           </div>
           <div>
-            <label className="label">Argumentos</label>
+            <label className="label">Arguments</label>
             <input className="input" value={args} placeholder={HINTS[command] ?? ""} onChange={(e) => setArgs(e.target.value)} />
           </div>
           <div>
-            <label className="label">Agente</label>
+            <label className="label">Agent</label>
             <select className="input" value={provider} onChange={(e) => setProvider(e.target.value)}>
-              <option value="">Según Ajustes</option>
-              {agents.map((a) => <option key={a.id} value={a.id} disabled={!a.configured}>{a.label}{a.configured ? "" : " (no instalado)"}</option>)}
+              <option value="">As per Settings</option>
+              {agents.map((a) => <option key={a.id} value={a.id} disabled={!a.configured}>{a.label}{a.configured ? "" : " (not installed)"}</option>)}
             </select>
           </div>
-          <button className="btn-primary" disabled={start.isPending}>Ejecutar</button>
+          <button className="btn-primary" disabled={start.isPending}>Run</button>
         </form>
         <ErrorBox error={start.error} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div className="card overflow-hidden !p-0">
-          <h2 className="border-b border-slate-200/80 px-4 py-3 text-sm font-semibold dark:border-slate-800">Historial</h2>
+          <h2 className="border-b border-slate-200/80 px-4 py-3 text-sm font-semibold dark:border-slate-800">History</h2>
           <ul className="max-h-[65vh] divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
             {runs.data?.map((r) => (
               <li key={r.id}>
@@ -85,19 +85,19 @@ export default function AgentsPage() {
               {selectedRun?.session_id && selectedRun.status !== "running" && selectedRun.command && (
                 <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
                   <p className="muted w-full">
-                    ¿El agente se detuvo con una pregunta? Escribe la respuesta en «Argumentos» y continúa la misma sesión.
+                    Did the agent stop with a question? Type your answer in "Arguments" and continue the same session.
                   </p>
                   <button
                     className="btn-ghost"
                     onClick={() => start.mutate({ command: selectedRun.command!, session: selectedRun.session_id!, provider: selectedRun.provider! })}
                   >
-                    Continuar sesión
+                    Continue session
                   </button>
                 </div>
               )}
             </>
           ) : (
-            <p className="muted">Elige una ejecución o lanza un workflow.</p>
+            <p className="muted">Pick a run or launch a workflow.</p>
           )}
         </div>
       </div>

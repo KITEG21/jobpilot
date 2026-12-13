@@ -19,9 +19,9 @@ interface TestResult {
 }
 
 const KIND_LABEL: Record<SourceKind, string> = {
-  json: "API JSON",
+  json: "JSON API",
   rss: "RSS / Atom",
-  html: "Página HTML",
+  html: "HTML page",
   greenhouse: "Greenhouse",
   lever: "Lever",
   ashby: "Ashby",
@@ -58,23 +58,23 @@ export function SourcesSection() {
     <section className="mt-10">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">Fuentes sin código</h2>
+          <h2 className="text-lg font-semibold">No-code sources</h2>
           <p className="muted">
-            APIs JSON, feeds RSS, páginas HTML y bolsas de empresas en Greenhouse, Lever, Ashby o Workable. Las usan tus perfiles de búsqueda igual que los portales.
+            JSON APIs, RSS feeds, HTML pages and company boards on Greenhouse, Lever, Ashby or Workable. Your search profiles use them just like portals.
           </p>
         </div>
         <div className="flex gap-2">
           <button className="btn-ghost" onClick={() => setEditing({ draft: { ...EMPTY, kind: "greenhouse", config: { companies: [] } } })}>
-            Bolsa de empresas
+            Company board
           </button>
-          <button className="btn-primary" onClick={() => setEditing({ draft: { ...EMPTY } })}>Fuente personalizada</button>
+          <button className="btn-primary" onClick={() => setEditing({ draft: { ...EMPTY } })}>Custom source</button>
         </div>
       </div>
       <ErrorBox error={sources.error || addPreset.error || toggle.error || remove.error} />
 
       {!!presets.data?.some((p) => !p.installed) && (
         <div className="card mb-4">
-          <h3 className="mb-2 text-sm font-semibold">Fuentes listas para añadir</h3>
+          <h3 className="mb-2 text-sm font-semibold">Ready-made sources</h3>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {presets.data.filter((p) => !p.installed).map((p) => (
               <div key={p.slug} className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
@@ -82,7 +82,7 @@ export function SourcesSection() {
                   <div className="text-sm font-medium">{p.name}</div>
                   <div className="muted text-xs">{p.notes}</div>
                 </div>
-                <button className="btn-ghost shrink-0 !py-0.5" disabled={addPreset.isPending} onClick={() => addPreset.mutate(p)}>Añadir</button>
+                <button className="btn-ghost shrink-0 !py-0.5" disabled={addPreset.isPending} onClick={() => addPreset.mutate(p)}>Add</button>
               </div>
             ))}
           </div>
@@ -97,24 +97,24 @@ export function SourcesSection() {
                 <h3 className="font-semibold">{s.name}</h3>
                 <p className="muted truncate">
                   {KIND_LABEL[s.kind]} · <code>{s.slug}</code>
-                  {ATS.includes(s.kind) ? ` · ${(s.config.companies as { slug: string }[] | undefined)?.length ?? 0} empresas` : ""}
+                  {ATS.includes(s.kind) ? ` · ${(s.config.companies as { slug: string }[] | undefined)?.length ?? 0} companies` : ""}
                 </p>
               </div>
               <label className="flex shrink-0 items-center gap-2 text-sm">
-                <input type="checkbox" checked={s.enabled} onChange={() => toggle.mutate(s)} /> {s.enabled ? "Activa" : "Inactiva"}
+                <input type="checkbox" checked={s.enabled} onChange={() => toggle.mutate(s)} /> {s.enabled ? "Enabled" : "Disabled"}
               </label>
             </div>
             {s.notes && <p className="text-sm text-slate-600 dark:text-slate-400">{s.notes}</p>}
             {s.last_run_at && (
               <p className={`text-xs ${s.last_error ? "text-amber-700 dark:text-amber-400" : "muted"}`}>
-                Última ejecución: {new Date(s.last_run_at).toLocaleString()} · {s.last_count ?? 0} resultados
+                Last run: {new Date(s.last_run_at).toLocaleString()} · {s.last_count ?? 0} results
                 {s.last_error ? ` · ${s.last_error}` : ""}
               </p>
             )}
             <div className="flex gap-2">
-              <button className="btn-ghost" onClick={() => setEditing({ id: s.id, draft: { ...s } })}>Editar y probar</button>
-              <button className="btn-danger" onClick={() => confirm(`¿Eliminar «${s.name}»? Las ofertas ya guardadas no se borran.`) && remove.mutate(s.id)}>
-                Eliminar
+              <button className="btn-ghost" onClick={() => setEditing({ id: s.id, draft: { ...s } })}>Edit and test</button>
+              <button className="btn-danger" onClick={() => confirm(`Delete "${s.name}"? Jobs already saved are not deleted.`) && remove.mutate(s.id)}>
+                Delete
               </button>
             </div>
           </div>
@@ -171,7 +171,7 @@ function SourceForm({ id, initial, onClose }: { id?: number; initial: Draft; onC
           ...prev,
           kind: r.kind,
           slug: prev.slug || `${r.kind}-companies`,
-          name: prev.name || `Empresas en ${KIND_LABEL[r.kind]}`,
+          name: prev.name || `Companies on ${KIND_LABEL[r.kind]}`,
           config: { companies: list.some((c) => c.slug === r.slug) ? list : [...list, { slug: r.slug }] },
         };
       });
@@ -180,30 +180,30 @@ function SourceForm({ id, initial, onClose }: { id?: number; initial: Draft; onC
   });
 
   return (
-    <Modal title={id ? `Editar «${initial.name}»` : "Nueva fuente"} onClose={onClose} wide>
+    <Modal title={id ? `Edit "${initial.name}"` : "New source"} onClose={onClose} wide>
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div>
-          <label className="label">Nombre</label>
+          <label className="label">Name</label>
           <input className="input" required value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
         </div>
         <div>
-          <label className="label">Identificador (se guarda como «portal» en seen_jobs.json)</label>
+          <label className="label">Identifier (stored as "portal" in seen_jobs.json)</label>
           <input className="input font-mono" required pattern="[a-z0-9][a-z0-9\-]{1,58}" value={d.slug} onChange={(e) => setD({ ...d, slug: e.target.value.toLowerCase() })} />
         </div>
         <div>
-          <label className="label">Tipo</label>
+          <label className="label">Type</label>
           <select className="input" value={d.kind} onChange={(e) => setKind(e.target.value as SourceKind)}>
             {(Object.keys(KIND_LABEL) as SourceKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
           </select>
         </div>
         <div>
-          <label className="label">Notas</label>
+          <label className="label">Notes</label>
           <input className="input" value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} />
         </div>
 
         {isAts ? (
           <div className="space-y-2 sm:col-span-2">
-            <label className="label">Empresas: slug del ATS, una por línea, con «| Nombre» opcional</label>
+            <label className="label">Companies: ATS slug, one per line, with optional "| Name"</label>
             <textarea
               className="input min-h-[90px] font-mono"
               defaultValue={companies.map((c) => (c.name ? `${c.slug} | ${c.name}` : c.slug)).join("\n")}
@@ -217,30 +217,30 @@ function SourceForm({ id, initial, onClose }: { id?: number; initial: Draft; onC
               }
             />
             <div className="flex gap-2">
-              <input className="input" value={detectUrl} placeholder="Pega la URL de una oferta o bolsa (boards.greenhouse.io/acme…)" onChange={(e) => setDetectUrl(e.target.value)} />
-              <button type="button" className="btn-ghost shrink-0" disabled={!detectUrl || detect.isPending} onClick={() => detect.mutate()}>Detectar</button>
+              <input className="input" value={detectUrl} placeholder="Paste the URL of a posting or board (boards.greenhouse.io/acme…)" onChange={(e) => setDetectUrl(e.target.value)} />
+              <button type="button" className="btn-ghost shrink-0" disabled={!detectUrl || detect.isPending} onClick={() => detect.mutate()}>Detect</button>
             </div>
             <ErrorBox error={detect.error} />
           </div>
         ) : (
           <>
             <div className="sm:col-span-2">
-              <label className="label">URL; {"{query}"} y {"{location}"} se sustituyen. Sin {"{query}"} se lee una vez y se filtra por título.</label>
+              <label className="label">URL; {"{query}"} and {"{location}"} are substituted. Without {"{query}"} it is read once and filtered by title.</label>
               <input className="input font-mono" required value={(cfg.url as string) ?? ""} onChange={(e) => setCfg("url", e.target.value)} />
             </div>
             {d.kind !== "rss" && (
               <div>
-                <label className="label">{d.kind === "html" ? "Selector CSS de cada oferta" : "Ruta a la lista (vacío = raíz)"}</label>
+                <label className="label">{d.kind === "html" ? "CSS selector for each posting" : "Path to the list (empty = root)"}</label>
                 <input className="input font-mono" value={(cfg.items as string) ?? ""} placeholder={d.kind === "html" ? "div.job-card" : "jobs"} onChange={(e) => setCfg("items", e.target.value)} />
               </div>
             )}
             <div>
-              <label className="label">Regex del título (grupos company / title)</label>
+              <label className="label">Title regex (company / title groups)</label>
               <input className="input font-mono" value={(cfg.title_regex as string) ?? ""} placeholder="^(?P<company>[^:]+):\s*(?P<title>.+)$" onChange={(e) => setCfg("title_regex", e.target.value || undefined)} />
             </div>
             <div className="sm:col-span-2">
               <label className="label">
-                Campos: {d.kind === "html" ? "selector CSS o «selector@atributo»" : d.kind === "rss" ? "nombre de la etiqueta del item" : "ruta con puntos"}
+                Fields: {d.kind === "html" ? "CSS selector or \"selector@attribute\"" : d.kind === "rss" ? "item tag name" : "dotted path"}
               </label>
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {FIELDS.map((f) => (
@@ -256,21 +256,21 @@ function SourceForm({ id, initial, onClose }: { id?: number; initial: Draft; onC
 
         <div className="space-y-2 rounded-xl bg-slate-100 p-3 sm:col-span-2 dark:bg-slate-800/60">
           <div className="flex gap-2">
-            <input className="input" value={queries} onChange={(e) => setQueries(e.target.value)} placeholder="queries de prueba, separadas por comas" />
+            <input className="input" value={queries} onChange={(e) => setQueries(e.target.value)} placeholder="test queries, comma-separated" />
             <button type="button" className="btn-ghost shrink-0" disabled={test.isPending} onClick={() => test.mutate()}>
-              {test.isPending ? "Probando…" : "Probar"}
+              {test.isPending ? "Testing…" : "Test"}
             </button>
           </div>
           <ErrorBox error={test.error} />
           {test.data && (
             <div className="text-sm">
-              <p className="mb-1 font-medium">{test.data.count} ofertas{test.data.errors.length ? ` · ${test.data.errors.length} errores` : ""}</p>
+              <p className="mb-1 font-medium">{test.data.count} jobs{test.data.errors.length ? ` · ${test.data.errors.length} errors` : ""}</p>
               {test.data.errors.map((e, i) => <p key={i} className="text-xs text-red-600 dark:text-red-400">{e}</p>)}
               <ul className="max-h-60 space-y-1 overflow-y-auto">
                 {test.data.items.map((j, i) => (
                   <li key={i}>
                     <a href={j.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">{j.title}</a>{" "}
-                    <span className="muted">· {j.company} · {j.location ?? "—"} · {j.posted_date ?? "sin fecha"}</span>
+                    <span className="muted">· {j.company} · {j.location ?? "—"} · {j.posted_date ?? "no date"}</span>
                   </li>
                 ))}
               </ul>
@@ -280,8 +280,8 @@ function SourceForm({ id, initial, onClose }: { id?: number; initial: Draft; onC
 
         <div className="sm:col-span-2"><ErrorBox error={save.error} /></div>
         <div className="flex justify-end gap-2 sm:col-span-2">
-          <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn-primary" disabled={save.isPending}>Guardar</button>
+          <button type="button" className="btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn-primary" disabled={save.isPending}>Save</button>
         </div>
       </form>
     </Modal>

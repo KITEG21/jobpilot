@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const [pings, setPings] = useState<Record<string, string>>({});
   const ping = useMutation({
     mutationFn: (id: string) => api.post<{ answer: string; model: string }>(`/settings/ai/ping/${id}`),
-    onMutate: (id) => setPings((p) => ({ ...p, [id]: "probando…" })),
+    onMutate: (id) => setPings((p) => ({ ...p, [id]: "testing…" })),
     onSuccess: (r, id) => setPings((p) => ({ ...p, [id]: `✓ ${r.answer} (${r.model})` })),
     onError: (e, id) => setPings((p) => ({ ...p, [id]: `✗ ${(e as Error).message}` })),
   });
@@ -24,12 +24,12 @@ export default function SettingsPage() {
   const providers = ai.data?.providers ?? [];
   return (
     <div className="space-y-6">
-      <PageHeader title="Ajustes de IA" subtitle="Las claves de API se configuran en backend/.env. Los agentes CLI se detectan en el PATH." />
+      <PageHeader title="AI settings" subtitle="API keys are configured in backend/.env. CLI agents are detected on the PATH." />
       <ErrorBox error={ai.error} />
       <div className="card overflow-x-auto !p-0">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs text-slate-500 dark:border-slate-800">
-            <tr><th className="px-4 py-3">Proveedor</th><th className="px-4 py-3">Tipo</th><th className="px-4 py-3">Modelo / ruta</th><th className="px-4 py-3">Estado</th><th className="px-4 py-3" /></tr>
+            <tr><th className="px-4 py-3">Provider</th><th className="px-4 py-3">Type</th><th className="px-4 py-3">Model / path</th><th className="px-4 py-3">Status</th><th className="px-4 py-3" /></tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {providers.map((p) => (
@@ -39,11 +39,11 @@ export default function SettingsPage() {
                 <td className="max-w-xs truncate px-4 py-3 font-mono text-xs" title={p.detail || p.model || ""}>{p.model ?? p.detail}</td>
                 <td className="px-4 py-3">
                   {p.configured
-                    ? <span className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">listo</span>
-                    : <span className="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">{p.kind === "api" ? "sin clave" : "no instalado"}</span>}
+                    ? <span className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">ready</span>
+                    : <span className="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">{p.kind === "api" ? "no key" : "not installed"}</span>}
                 </td>
                 <td className="px-4 py-3 text-right">
-                  {p.configured && <button className="btn-ghost !py-0.5" onClick={() => ping.mutate(p.id)}>Probar</button>}
+                  {p.configured && <button className="btn-ghost !py-0.5" onClick={() => ping.mutate(p.id)}>Test</button>}
                   {pings[p.id] && <div className="mt-1 max-w-xs text-xs">{pings[p.id]}</div>}
                 </td>
               </tr>
@@ -56,18 +56,18 @@ export default function SettingsPage() {
 
       <div className="card flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="font-semibold">Tus datos</h2>
+          <h2 className="font-semibold">Your data</h2>
           <p className="muted mt-1">
-            Tracker, ofertas, CVs, cartas y perfil viven en <code className="font-mono text-xs break-all">{ws.data?.path ?? "workspace/"}</code>.
-            La copia incluye también tus perfiles de búsqueda, fuentes y auditorías; se restaura con <code className="font-mono text-xs">python -m app.cli import</code>.
+            The tracker, postings, CVs, cover letters and profile live in <code className="font-mono text-xs break-all">{ws.data?.path ?? "workspace/"}</code>.
+            The backup also includes your search profiles, sources and audits; restore it with <code className="font-mono text-xs">python -m app.cli import</code>.
           </p>
         </div>
-        <a className="btn-primary" href="/api/settings/workspace/export" download>Exportar copia (.zip)</a>
+        <a className="btn-primary" href="/api/settings/workspace/export" download>Export backup (.zip)</a>
       </div>
 
       <div>
-        <h2 className="mb-1 text-lg font-semibold">IA por tarea</h2>
-        <p className="muted mb-3">Orden de preferencia: si uno falla o no está configurado, se usa el siguiente.</p>
+        <h2 className="mb-1 text-lg font-semibold">AI per task</h2>
+        <p className="muted mb-3">Order of preference: if one fails or is not configured, the next one is used.</p>
         <div className="grid gap-4 lg:grid-cols-2">
           {ai.data?.tasks.map((t) => <TaskRoute key={t.task} task={t} providers={providers} />)}
         </div>
@@ -100,36 +100,36 @@ function BrowserCard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-2xl">
           <h2 className="flex items-center gap-2 font-semibold">
-            Navegador de JobPilot
-            {isOpen && <span className="badge bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300"><span className="size-1.5 animate-pulse rounded-full bg-current" />ventana abierta</span>}
+            JobPilot browser
+            {isOpen && <span className="badge bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300"><span className="size-1.5 animate-pulse rounded-full bg-current" />window open</span>}
           </h2>
           <p className="muted mt-1">
-            «Aplicar» usa un perfil de Chrome propio, separado del tuyo. Ábrelo una vez como un Chrome normal para iniciar
-            sesión con tu cuenta de Google y tener tus contraseñas guardadas y «Iniciar sesión con Google» en los portales.
+            "Apply" uses its own Chrome profile, separate from yours. Open it once like a normal Chrome to sign in
+            with your Google account and have your saved passwords and "Sign in with Google" available on the portals.
           </p>
         </div>
         <button
           className="btn-primary"
           disabled={open.isPending || isOpen}
           onClick={() =>
-            (!status.data?.automated_open || confirm("Se cerrará la ventana de aplicaciones abierta (podrás «Releer formulario» después). ¿Continuar?")) &&
+            (!status.data?.automated_open || confirm("The open application window will be closed (you can use \"Re-read form\" afterwards). Continue?")) &&
             open.mutate()
           }
         >
-          {isOpen ? "Ventana abierta" : "Abrir para iniciar sesión"}
+          {isOpen ? "Window open" : "Open to sign in"}
         </button>
       </div>
       {isOpen && (
         <ol className="list-decimal space-y-1 rounded-xl bg-slate-100 py-3 pr-3 pl-8 text-sm dark:bg-slate-800/60">
-          <li>En la ventana que se abrió, inicia sesión con tu cuenta de Google.</li>
-          <li>Pulsa el icono de perfil (arriba a la derecha) → <b>Activar sincronización</b>, para traer tus contraseñas guardadas.</li>
-          <li>Si quieres, entra también en LinkedIn, Gupy u otros portales.</li>
-          <li><b>Cierra la ventana</b> al terminar: «Aplicar» no puede usar el perfil mientras esté abierta.</li>
+          <li>In the window that opened, sign in with your Google account.</li>
+          <li>Click the profile icon (top right) → <b>Turn on sync</b>, to bring in your saved passwords.</li>
+          <li>If you like, also sign in to LinkedIn, Gupy or other portals.</li>
+          <li><b>Close the window</b> when you are done: "Apply" cannot use the profile while it is open.</li>
         </ol>
       )}
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Ese perfil guardará tu sesión de Google y las contraseñas sincronizadas. JobPilot nunca lee ni escribe contraseñas:
-        cuando un portal pida iniciar sesión, la elección del autocompletado de Chrome es tuya.
+        That profile will keep your Google session and the synced passwords. JobPilot never reads or writes passwords:
+        when a portal asks you to sign in, choosing Chrome's autofill is up to you.
       </p>
       <ErrorBox error={open.error || status.error} />
     </div>
@@ -168,11 +168,11 @@ function TaskRoute({ task, providers }: { task: Task; providers: ProviderInfo[] 
       </ol>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <select className="input !w-auto" value="" onChange={(e) => e.target.value && setRoute([...route, e.target.value])}>
-          <option value="">Añadir…</option>
+          <option value="">Add…</option>
           {eligible.filter((p) => !route.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
-        <button className="btn-ghost" onClick={() => setRoute(task.default)}>Por defecto</button>
-        <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(route)}>Guardar</button>
+        <button className="btn-ghost" onClick={() => setRoute(task.default)}>Default</button>
+        <button className="btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(route)}>Save</button>
       </div>
       <ErrorBox error={save.error} />
     </div>

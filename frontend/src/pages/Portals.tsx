@@ -23,9 +23,9 @@ export default function PortalsPage() {
   return (
     <div>
       <PageHeader
-        title="Portales"
-        subtitle="Portales CLI (skills en .agents/skills/; activarlos edita su «enabled:», igual que en el framework) y fuentes sin código."
-        actions={<button className="btn-primary" onClick={() => setAdding(true)}>Añadir portal con un agente</button>}
+        title="Portals"
+        subtitle="CLI portals (skills in .agents/skills/; enabling one edits its 'enabled:', as in the framework) and no-code sources."
+        actions={<button className="btn-primary" onClick={() => setAdding(true)}>Add portal with an agent</button>}
       />
       <ErrorBox error={portals.error || toggle.error} />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -34,11 +34,11 @@ export default function PortalsPage() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-semibold">{p.id}</h2>
-                <p className="muted">v{p.version ?? "?"} · {p.has_cli ? "CLI" : "sin CLI"}{p.required_flags.length ? ` · requiere ${p.required_flags.join(", ")}` : ""}</p>
+                <p className="muted">v{p.version ?? "?"} · {p.has_cli ? "CLI" : "no CLI"}{p.required_flags.length ? ` · requires ${p.required_flags.join(", ")}` : ""}</p>
               </div>
               <label className="flex shrink-0 items-center gap-2 text-sm">
                 <input type="checkbox" checked={p.enabled} disabled={toggle.isPending} onChange={() => toggle.mutate(p)} />
-                {p.enabled ? "Activo" : "Inactivo"}
+                {p.enabled ? "Enabled" : "Disabled"}
               </label>
             </div>
             <p className="line-clamp-3 text-sm text-slate-600 dark:text-slate-400">{p.description}</p>
@@ -47,7 +47,7 @@ export default function PortalsPage() {
                 <code key={f} className="badge bg-slate-100 font-mono dark:bg-slate-800">{f}</code>
               ))}
             </div>
-            {p.has_cli && <button className="btn-ghost" onClick={() => setTesting(p)}>Probar búsqueda</button>}
+            {p.has_cli && <button className="btn-ghost" onClick={() => setTesting(p)}>Test search</button>}
           </div>
         ))}
       </div>
@@ -65,7 +65,7 @@ function TestModal({ portal, onClose }: { portal: Portal; onClose: () => void })
     mutationFn: () => api.post<TestResult>(`/portals/${portal.id}/test`, { query, location: location || null, limit: 5 }),
   });
   return (
-    <Modal title={`Probar ${portal.id}`} onClose={onClose} wide>
+    <Modal title={`Test ${portal.id}`} onClose={onClose} wide>
       <form className="mb-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); test.mutate(); }}>
         <div className="min-w-40 flex-1">
           <label className="label">Query</label>
@@ -73,11 +73,11 @@ function TestModal({ portal, onClose }: { portal: Portal; onClose: () => void })
         </div>
         {portal.flags.includes("--location") && (
           <div className="min-w-40 flex-1">
-            <label className="label">Ubicación</label>
+            <label className="label">Location</label>
             <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
         )}
-        <button className="btn-primary" disabled={test.isPending}>{test.isPending ? "Buscando…" : "Buscar"}</button>
+        <button className="btn-primary" disabled={test.isPending}>{test.isPending ? "Searching…" : "Search"}</button>
       </form>
       <ErrorBox error={test.error} />
       {test.data && (
@@ -89,7 +89,7 @@ function TestModal({ portal, onClose }: { portal: Portal; onClose: () => void })
               <div className="muted">{r.company} · {r.location} · {r.posted_date}</div>
             </div>
           ))}
-          {!test.data.results.length && <p className="muted">Sin resultados.</p>}
+          {!test.data.results.length && <p className="muted">No results.</p>}
         </div>
       )}
     </Modal>
@@ -101,14 +101,14 @@ function AddPortalModal({ onClose }: { onClose: () => void }) {
   const [runId, setRunId] = useState<number | null>(null);
   const start = useMutation({ mutationFn: () => startWorkflow("add-portal", site), onSuccess: (r) => setRunId(r.id) });
   return (
-    <Modal title="Añadir portal" onClose={onClose} wide>
+    <Modal title="Add portal" onClose={onClose} wide>
       <p className="muted mb-3">
-        Ejecuta /add-portal con tu agente CLI: investiga el sitio, genera una skill nueva en .agents/skills/ siguiendo el contrato de portales y la prueba.
-        Revisa el código generado antes de usarlo, como indica el framework.
+        Runs /add-portal with your CLI agent: it researches the site, generates a new skill in .agents/skills/ following the portal contract, and tests it.
+        Review the generated code before using it, as the framework advises.
       </p>
       <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); start.mutate(); }}>
         <input className="input" required value={site} placeholder="https://himalayas.app" onChange={(e) => setSite(e.target.value)} />
-        <button className="btn-primary" disabled={start.isPending || runId != null}>Crear</button>
+        <button className="btn-primary" disabled={start.isPending || runId != null}>Create</button>
       </form>
       <ErrorBox error={start.error} />
       {runId && <RunLog runId={runId} />}

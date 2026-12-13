@@ -121,11 +121,11 @@ def start_workflow(agent: CliAgent, command: str, arguments: str, resume: str | 
                     result = {"result": event.get("text"), "cost_usd": event.get("cost_usd")}
             if lr.cancel.is_set() or time.time() > deadline:
                 proc.kill()
-                lr.emit("error", "Cancelado" if lr.cancel.is_set() else "Tiempo máximo agotado")
+                lr.emit("error", "Cancelled" if lr.cancel.is_set() else "Maximum time exceeded")
                 break
         code = proc.wait()
         if code != 0 and not lr.cancel.is_set():
-            raise RuntimeError(f"{agent.label} terminó con código {code}")
+            raise RuntimeError(f"{agent.label} exited with code {code}")
         return result
 
     return start_task("workflow", f"/{command} {arguments}".strip(), fn,
@@ -147,6 +147,6 @@ def mark_orphans() -> None:
     with SessionLocal() as db:
         for run in db.query(Run).filter(Run.status == "running"):
             run.status = "failed"
-            run.events = [*(run.events or []), {"kind": "error", "text": "El backend se reinició durante la ejecución", "t": time.time()}]
+            run.events = [*(run.events or []), {"kind": "error", "text": "The backend restarted during the run", "t": time.time()}]
             run.finished_at = datetime.now()
         db.commit()

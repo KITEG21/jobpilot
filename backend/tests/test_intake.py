@@ -71,7 +71,7 @@ def test_add_refuses_what_was_already_applied(needs_tools, monkeypatch):
     # The fixture tracker has Beta · API Engineer as applied
     monkeypatch.setattr(intake, "_fetch_html", lambda url: None)
     monkeypatch.setattr(intake.tools, "posting_guard", lambda text: {"text": text, "clean": True, "verdict": "clean"})
-    with pytest.raises(AppError, match="Ya aplicaste"):
+    with pytest.raises(AppError, match="You already applied"):
         intake.add(None, _Run(), "https://beta.test/new-link", title="API Engineer", company="Beta", text="x " * 200, rank=False)
 
 

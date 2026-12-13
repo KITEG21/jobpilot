@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/search-profiles", tags=["search-profiles"])
 def _get(db: Session, profile_id: int) -> SearchProfile:
     profile = db.get(SearchProfile, profile_id)
     if not profile:
-        raise NotFound("Perfil de búsqueda no encontrado")
+        raise NotFound("Search profile not found")
     return profile
 
 
@@ -46,7 +46,7 @@ def create_profile(body: SearchProfileIn, db: Session = Depends(get_db)):
         db.commit()
     except IntegrityError as e:
         db.rollback()
-        raise AppError("Ya existe un perfil con ese nombre", 409) from e
+        raise AppError("A profile with that name already exists", 409) from e
     _after_change(db)
     return _out(db, profile)
 
@@ -65,7 +65,7 @@ def update_profile(profile_id: int, body: SearchProfileIn, db: Session = Depends
         db.commit()
     except IntegrityError as e:
         db.rollback()
-        raise AppError("Ya existe un perfil con ese nombre", 409) from e
+        raise AppError("A profile with that name already exists", 409) from e
     _after_change(db)
     return _out(db, profile)
 

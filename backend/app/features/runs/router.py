@@ -18,16 +18,16 @@ router = APIRouter(prefix="/api/runs", tags=["runs"])
 
 # Framework workflows the UI may launch, and whether they need an argument
 WORKFLOWS = {
-    "scrape": "Buscar ofertas con los portales (/scrape)",
-    "rank": "Rankear ofertas nuevas (/rank)",
-    "apply": "Preparar CV y carta para una oferta (/apply)",
-    "redraft": "Rehacer CV y/o carta de una aplicación (/redraft)",
-    "interview": "Preparar entrevista (/interview)",
-    "outcome": "Registrar resultado / seguimiento (/outcome)",
-    "expand": "Ampliar perfil desde GitHub y otros (/expand)",
-    "add-portal": "Crear un portal nuevo (/add-portal)",
-    "html-report": "Informe HTML del tracker (/html-report)",
-    "audit-profile": "Auditar y potenciar el perfil (/audit-profile)",
+    "scrape": "Search jobs with the portals (/scrape)",
+    "rank": "Rank new jobs (/rank)",
+    "apply": "Prepare CV and cover letter for a job (/apply)",
+    "redraft": "Redo the CV and/or cover letter of an application (/redraft)",
+    "interview": "Prepare interview (/interview)",
+    "outcome": "Record outcome / follow-up (/outcome)",
+    "expand": "Expand profile from GitHub and others (/expand)",
+    "add-portal": "Create a new portal (/add-portal)",
+    "html-report": "HTML report of the tracker (/html-report)",
+    "audit-profile": "Audit and improve the profile (/audit-profile)",
 }
 
 
@@ -83,7 +83,7 @@ def start_workflow(body: WorkflowIn, db: Session = Depends(get_db)):
 def get_run(run_id: int, db: Session = Depends(get_db)):
     run = db.get(Run, run_id)
     if not run:
-        raise NotFound("Ejecución no encontrada")
+        raise NotFound("Run not found")
     return _out(run, with_events=True)
 
 

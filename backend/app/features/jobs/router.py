@@ -42,7 +42,7 @@ def add_by_link(body: IntakeIn):
         with SessionLocal() as db:
             return intake.add(db, lr, body.url, body.title, body.company, body.text, body.rank)
 
-    return {"run_id": manager.start_task("intake", "Añadir oferta por enlace", fn)}
+    return {"run_id": manager.start_task("intake", "Add job by link", fn)}
 
 
 @router.get("/stats")

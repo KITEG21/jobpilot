@@ -20,5 +20,5 @@ def start_triage(body: TriageIn):
         with SessionLocal() as db:
             return service.triage(db, body.keys, body.limit, lr, body.provider)
 
-    title = f"Triaje de {len(body.keys)} ofertas" if body.keys else f"Triaje de hasta {body.limit} ofertas"
+    title = f"Triage of {len(body.keys)} jobs" if body.keys else f"Triage of up to {body.limit} jobs"
     return {"id": manager.start_task("rank", title, fn, provider=body.provider)}

@@ -63,7 +63,7 @@ def _search_tasks(db: Session, profile: SearchProfile) -> list[tuple[str, str, C
                 query=q, location=profile.location, jobage_days=profile.jobage_days,
                 remote=profile.remote_only, limit=profile.limit_per_query,
             )
-            tasks.append((portal.id, f"«{q}»", lambda portal=portal, params=params: portals.search(portal, params)))
+            tasks.append((portal.id, f"'{q}'", lambda portal=portal, params=params: portals.search(portal, params)))
     for src in sources_for(db, profile):
         def run_source(src=src):
             jobs, errors = source_engine.run(
@@ -80,13 +80,13 @@ def run_profile(profile_id: int, lr: LiveRun) -> dict:
     with SessionLocal() as db:
         profile = db.get(SearchProfile, profile_id)
         if not profile:
-            raise NotFound("Perfil de búsqueda no encontrado")
+            raise NotFound("Search profile not found")
         if not profile.queries:
-            raise AppError("El perfil no tiene queries", 422)
+            raise AppError("The profile has no queries", 422)
         tasks = _search_tasks(db, profile)
         if not tasks:
-            raise AppError("No hay portales ni fuentes activas para este perfil", 422)
-        lr.emit("info", f"{len(tasks)} búsquedas en {', '.join(sorted({t[0] for t in tasks}))}")
+            raise AppError("There are no active portals or sources for this profile", 422)
+        lr.emit("info", f"{len(tasks)} searches on {', '.join(sorted({t[0] for t in tasks}))}")
 
         hits: list[dict] = []
         errors: list[str] = []
@@ -160,8 +160,8 @@ def run_profile(profile_id: int, lr: LiveRun) -> dict:
             "already_seen": selection.get("already_seen", 0), "already_applied": selection.get("already_applied", 0),
             "errors": errors,
         }
-        lr.emit("result", f"{len(new_keys)} ofertas nuevas ({skipped} excluidas, "
-                          f"{summary['already_seen']} ya vistas, {summary['already_applied']} ya aplicadas)")
+        lr.emit("result", f"{len(new_keys)} new jobs ({skipped} excluded, "
+                          f"{summary['already_seen']} already seen, {summary['already_applied']} already applied)")
 
         if profile.auto_rank and new_keys and not lr.cancel.is_set():
             lr.emit("info", f"Autorank de hasta {profile.auto_rank_limit} ofertas…")
@@ -171,7 +171,7 @@ def run_profile(profile_id: int, lr: LiveRun) -> dict:
 
 def start_run(profile: SearchProfile) -> int:
     return manager.start_task(
-        "search", f"Búsqueda: {profile.name}", lambda lr: run_profile(profile.id, lr), search_profile_id=profile.id
+        "search", f"Search: {profile.name}", lambda lr: run_profile(profile.id, lr), search_profile_id=profile.id
     )
 
 

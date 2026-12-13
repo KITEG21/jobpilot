@@ -94,7 +94,7 @@ def fetch_posting(job: dict) -> tuple[str | None, str | None]:
             log.info("portal detail failed for %s: %s", job["url"], e.message)
     url = job.get("url") or ""
     if urlsplit(url).scheme not in ("http", "https"):
-        return None, "URL no válida"
+        return None, "Invalid URL"
     try:
         proc = subprocess.run(
             [settings.python_cmd, "tools/fetch_page.py", url, "--text", "--max-chars", str(MAX_POSTING_CHARS)],
@@ -132,7 +132,7 @@ def triage(db: Session, keys: list[str] | None, limit: int, lr: LiveRun | None =
         wanted = set(keys)
         candidates = [c for c in candidates if c["key"] in wanted][:limit]
     if not candidates:
-        say("info", "No hay ofertas nuevas que rankear.")
+        say("info", "No new jobs to rank.")
         sweep = tools.rank_sweep()
         return {"scored": 0, "sweep": sweep}
 
@@ -174,5 +174,5 @@ def triage(db: Session, keys: list[str] | None, limit: int, lr: LiveRun | None =
         return {"scored": 0}
     applied = tools.rank_apply(results)
     sweep = tools.rank_sweep(exclude=[r["key"] for r in results])
-    say("result", f"Rankeadas {sum(1 for r in results if r.get('status') == 'scored')} ofertas.")
+    say("result", f"Ranked {sum(1 for r in results if r.get('status') == 'scored')} jobs.")
     return {"scored": sum(1 for r in results if r.get("status") == "scored"), "apply": applied, "sweep": sweep}

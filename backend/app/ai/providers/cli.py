@@ -54,6 +54,11 @@ def _generic_prompt(command: str, arguments: str) -> str:
     )
 
 
+# A headless run cannot ask for approval, so the web tools the workflows rely on (company research, reading a posting)
+# are allowed explicitly; CLAUDE_ALLOW_WEB=false turns this off
+WEB_TOOLS = ["WebSearch", "WebFetch"]
+
+
 def workspace_allowlist() -> list[str]:
     """permissions.allow of the workspace's .claude/settings.json. Claude Code ignores a project's allowlist until the
     folder is trusted interactively, which a headless run never is; passed as --allowedTools the same entries apply,
@@ -142,7 +147,8 @@ class ClaudeCode(CliAgent):
             self._require(), "-p", prompt, "--output-format", "stream-json", "--verbose",
             "--permission-mode", settings.claude_permission_mode,
         ]
-        if allowed := workspace_allowlist():
+        allowed = [*workspace_allowlist(), *(WEB_TOOLS if settings.claude_allow_web else [])]
+        if allowed:
             argv += ["--allowedTools", *allowed]
         if resume:
             argv += ["--resume", resume]

@@ -127,3 +127,14 @@ def test_workflows_carry_the_workspace_allowlist(workspace, monkeypatch):
     argv = cli.ClaudeCode().agent_command("apply", "https://x.test")
     assert argv[argv.index("--allowedTools") + 1] == "Bash(python tools/fetch_page.py:*)"
     assert "--resume" in cli.ClaudeCode().agent_command("apply", "x", resume="abc")
+
+
+def test_headless_claude_may_use_the_web_unless_turned_off(workspace, monkeypatch):
+    from app.ai.providers import cli
+
+    monkeypatch.setattr(cli, "resolve_exe", lambda name: "claude")
+    argv = cli.ClaudeCode().chat_command("hi")
+    tools_ = argv[argv.index("--allowedTools") + 1:]
+    assert "WebSearch" in tools_ and "WebFetch" in tools_
+    monkeypatch.setattr(cli.settings, "claude_allow_web", False)
+    assert "WebSearch" not in cli.ClaudeCode().chat_command("hi")

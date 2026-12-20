@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     opencode_cli: str = "opencode"
     # Claude Code permission mode for headless runs; the workspace's .claude/settings.json still applies
     claude_permission_mode: str = "acceptEdits"
+    # Let headless Claude Code runs search and read web pages (company research for /interview, /apply, cover letters):
+    # without it a headless run has nobody to approve WebSearch/WebFetch and they are denied
+    claude_allow_web: bool = True
     # Model for one-shot JSON tasks through Claude Code (e.g. "sonnet", "haiku"); empty = your default
     claude_cli_model: str | None = None
 

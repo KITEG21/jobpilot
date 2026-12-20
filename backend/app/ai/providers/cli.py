@@ -93,6 +93,13 @@ class CliAgent:
     def agent_command(self, command: str, arguments: str, resume: str | None = None) -> list[str]:
         raise NotImplementedError
 
+    # Can a later message continue the same conversation (agent_command's `resume`, chat_command's `resume`)?
+    resumable = False
+
+    def chat_command(self, prompt: str, resume: str | None = None) -> list[str]:
+        """A free-form message to the agent in the workspace (continuing session `resume` when it supports that)."""
+        raise NotImplementedError
+
     def format_line(self, line: str) -> dict | None:
         """One output line -> {"kind": text|tool|info|result|error, "text", "session_id"?}"""
         line = line.rstrip()
@@ -125,9 +132,14 @@ class ClaudeCode(CliAgent):
             return schema.model_validate(data["structured_output"]), "Claude Code"
         return parse_output(data.get("result") or "", schema, "Claude Code"), "Claude Code"
 
+    resumable = True
+
     def agent_command(self, command: str, arguments: str, resume: str | None = None) -> list[str]:
+        return self.chat_command(f"/{command} {arguments}".strip(), resume)
+
+    def chat_command(self, prompt: str, resume: str | None = None) -> list[str]:
         argv = [
-            self._require(), "-p", f"/{command} {arguments}".strip(), "--output-format", "stream-json", "--verbose",
+            self._require(), "-p", prompt, "--output-format", "stream-json", "--verbose",
             "--permission-mode", settings.claude_permission_mode,
         ]
         if allowed := workspace_allowlist():
@@ -190,6 +202,9 @@ class Codex(CliAgent):
     def agent_command(self, command: str, arguments: str, resume: str | None = None) -> list[str]:
         return [self._require(), "exec", "--sandbox", "workspace-write", _generic_prompt(command, arguments)]
 
+    def chat_command(self, prompt: str, resume: str | None = None) -> list[str]:
+        return [self._require(), "exec", "--sandbox", "workspace-write", prompt]
+
 
 class GeminiCli(CliAgent):
     id, label, binary_attr = "gemini_cli", "Gemini CLI", "gemini_cli"
@@ -205,6 +220,9 @@ class GeminiCli(CliAgent):
 
     def agent_command(self, command: str, arguments: str, resume: str | None = None) -> list[str]:
         return [self._require(), "--approval-mode", "auto_edit", "-p", _generic_prompt(command, arguments)]
+
+    def chat_command(self, prompt: str, resume: str | None = None) -> list[str]:
+        return [self._require(), "--approval-mode", "auto_edit", "-p", prompt]
 
 
 class OpenCodeCli(CliAgent):
@@ -224,7 +242,10 @@ class OpenCodeCli(CliAgent):
         return parse_output(proc.stdout, schema, "OpenCode"), "OpenCode"
 
     def agent_command(self, command: str, arguments: str, resume: str | None = None) -> list[str]:
-        argv = [self._require(), "run", _generic_prompt(command, arguments)]
+        return self.chat_command(_generic_prompt(command, arguments), resume)
+
+    def chat_command(self, prompt: str, resume: str | None = None) -> list[str]:
+        argv = [self._require(), "run", prompt]
         if resume:
             argv += ["--session", resume]
         return argv

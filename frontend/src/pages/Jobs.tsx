@@ -251,11 +251,18 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
       qc.invalidateQueries({ queryKey: ["tracker"] });
     },
   });
+  const interview = useMutation({
+    mutationFn: () => api.post<{ id: string }>(`/jobs/${encodeURIComponent(jobKey)}/interview`),
+    onSuccess: (chat) => {
+      qc.invalidateQueries({ queryKey: ["tracker"] });
+      navigate(`/interview?chat=${chat.id}`);
+    },
+  });
   const j = job.data;
 
   return (
     <Modal title={j ? j.title : "Job"} onClose={onClose} wide xl={!!j?.tracker}>
-      <ErrorBox error={job.error || apply.error || assisted.error || saveStage.error} />
+      <ErrorBox error={job.error || apply.error || assisted.error || saveStage.error || interview.error} />
       {j && (
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center gap-2">
@@ -302,6 +309,10 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
             <button className="btn-ghost" disabled={apply.isPending || runId != null} onClick={() => apply.mutate(j.url)}
               title="The agent evaluates the fit and drafts the CV and cover letter (/apply)">
               Prepare CV and cover letter
+            </button>
+            <button className="btn-ghost" disabled={interview.isPending} onClick={() => interview.mutate()}
+              title="Chat to prepare for the interview of this posting">
+              Prepare interview
             </button>
             <button className="btn-ghost" onClick={() => navigate(`/profile?tab=vacancies&job=${encodeURIComponent(j.key)}`)}
               title="Requirements, fit, gaps and a CV tailored to this posting">

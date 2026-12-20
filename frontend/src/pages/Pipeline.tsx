@@ -2,10 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DocumentsPanel } from "../components/DocumentsPanel";
-import { RunLog } from "../components/RunLog";
 import { useStartApply } from "./Apply";
 import { ErrorBox, Modal, PageHeader } from "../components/ui";
-import { api, startWorkflow, type TrackerRow } from "../lib/api";
+import { api, type TrackerRow } from "../lib/api";
 
 const COLUMNS = [
   { status: "drafted", label: "Draft", dot: "bg-slate-400" },
@@ -91,7 +90,6 @@ function RowModal({ row, statuses, onClose }: { row: TrackerRow; statuses: strin
   const qc = useQueryClient();
   const [status, setStatus] = useState(row.status);
   const [note, setNote] = useState("");
-  const [runId, setRunId] = useState<number | null>(null);
   const navigate = useNavigate();
   const assisted = useStartApply();
   const save = useMutation({
@@ -102,8 +100,8 @@ function RowModal({ row, statuses, onClose }: { row: TrackerRow; statuses: strin
     },
   });
   const interview = useMutation({
-    mutationFn: () => startWorkflow("interview", `${row.company} ${row.role}`),
-    onSuccess: (r) => setRunId(r.id),
+    mutationFn: () => api.post<{ id: string }>("/interview", { company: row.company, role: row.role }),
+    onSuccess: (chat) => navigate(`/interview?chat=${chat.id}`),
   });
 
   return (
@@ -122,8 +120,8 @@ function RowModal({ row, statuses, onClose }: { row: TrackerRow; statuses: strin
               Assisted apply
             </button>
           )}
-          <button className="btn-ghost" disabled={interview.isPending || runId != null} onClick={() => interview.mutate()}>
-            Prepare interview (/interview)
+          <button className="btn-ghost" disabled={interview.isPending} onClick={() => interview.mutate()}>
+            Prepare interview
           </button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -143,7 +141,6 @@ function RowModal({ row, statuses, onClose }: { row: TrackerRow; statuses: strin
           <button className="btn-ghost" onClick={onClose}>Close</button>
           <button className="btn-primary" disabled={save.isPending || (status === row.status && !note)} onClick={() => save.mutate()}>Save</button>
         </div>
-        {runId && <RunLog runId={runId} />}
         {(row.cv_file || row.cover_letter_file) && (
           <div className="border-t border-slate-200/80 pt-4 dark:border-slate-800">
             <DocumentsPanel rowId={row.id} />

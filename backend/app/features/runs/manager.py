@@ -91,42 +91,47 @@ def start_task(kind: str, title: str, fn: Callable[[LiveRun], dict | None], **fi
     return run_id
 
 
+def stream_agent(lr: LiveRun, agent: CliAgent, argv: list[str]) -> dict:
+    """Run a CLI agent in the workspace, emitting its output as run events; returns {"result", "cost_usd"}."""
+    proc = subprocess.Popen(
+        argv,
+        cwd=files.root(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+    )
+    lr.process = proc
+    deadline = time.time() + settings.agent_timeout_seconds
+    result: dict = {}
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        event = agent.format_line(line)
+        if event:
+            items = event.pop("items", None) if event.get("kind") == "multi" else None
+            for item in items or [event]:
+                lr.emit(item.pop("kind"), item.pop("text", ""), **item)
+            if event.get("kind") in ("result", "error"):
+                result = {"result": event.get("text"), "cost_usd": event.get("cost_usd")}
+        if lr.cancel.is_set() or time.time() > deadline:
+            proc.kill()
+            lr.emit("error", "Cancelled" if lr.cancel.is_set() else "Maximum time exceeded")
+            break
+    code = proc.wait()
+    if code != 0 and not lr.cancel.is_set():
+        raise RuntimeError(f"{agent.label} exited with code {code}")
+    return result
+
+
 def start_workflow(agent: CliAgent, command: str, arguments: str, resume: str | None = None) -> int:
     argv = agent.agent_command(command, postings.workflow_arguments(command, arguments), resume)
 
     def fn(lr: LiveRun) -> dict:
         lr.emit("info", f"{agent.label}: /{command} {arguments}".strip())
-        proc = subprocess.Popen(
-            argv,
-            cwd=files.root(),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-        )
-        lr.process = proc
-        deadline = time.time() + settings.agent_timeout_seconds
-        result: dict = {}
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            event = agent.format_line(line)
-            if event:
-                items = event.pop("items", None) if event.get("kind") == "multi" else None
-                for item in items or [event]:
-                    lr.emit(item.pop("kind"), item.pop("text", ""), **item)
-                if event.get("kind") in ("result", "error"):
-                    result = {"result": event.get("text"), "cost_usd": event.get("cost_usd")}
-            if lr.cancel.is_set() or time.time() > deadline:
-                proc.kill()
-                lr.emit("error", "Cancelled" if lr.cancel.is_set() else "Maximum time exceeded")
-                break
-        code = proc.wait()
-        if code != 0 and not lr.cancel.is_set():
-            raise RuntimeError(f"{agent.label} exited with code {code}")
-        return result
+        return stream_agent(lr, agent, argv)
 
     return start_task("workflow", f"/{command} {arguments}".strip(), fn,
                       provider=agent.id, command=command, arguments=arguments)

@@ -5,6 +5,7 @@ import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router
 import {
   IconBot,
   IconBriefcase,
+  IconMic,
   IconCompass,
   IconDashboard,
   IconGlobe,
@@ -21,6 +22,7 @@ import "./index.css";
 import AgentsPage from "./pages/Agents";
 import ApplyPage from "./pages/Apply";
 import DashboardPage from "./pages/Dashboard";
+import InterviewPage from "./pages/Interview";
 import JobsPage from "./pages/Jobs";
 import PipelinePage from "./pages/Pipeline";
 import PortalsPage from "./pages/Portals";
@@ -39,6 +41,7 @@ const NAV = [
   { to: "/profile", label: "My profile", icon: IconUser },
   { to: "/pipeline", label: "Pipeline", icon: IconKanban },
   { to: "/apply", label: "Apply", icon: IconSend },
+  { to: "/interview", label: "Interview", icon: IconMic },
   { to: "/portals", label: "Portals", icon: IconGlobe },
   { to: "/agents", label: "Agents", icon: IconBot },
   { to: "/settings", label: "AI settings", icon: IconSparkles },
@@ -173,6 +176,7 @@ function Layout() {
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/pipeline" element={<PipelinePage />} />
             <Route path="/apply" element={<ApplyPage />} />
+            <Route path="/interview" element={<InterviewPage />} />
             <Route path="/portals" element={<PortalsPage />} />
             <Route path="/agents" element={<AgentsPage />} />
             <Route path="/settings" element={<SettingsPage />} />

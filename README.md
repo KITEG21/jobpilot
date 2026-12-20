@@ -45,7 +45,7 @@ where you act on it.
 
 All postings found so far (`seen_jobs.json`). Filter by status, search profile, portal or minimum score; select several to
 **rank with AI** or **discard** in bulk. Each row has an **Apply** button that opens the application form straight away,
-and **Manage** opens the posting to set its pipeline status, add a note or draft the CV and cover
+and **Manage** opens the posting to set its pipeline status, add a note, prepare the interview or draft the CV and cover
 letter (a tracker row is created for it when it has none). **Add by link** adds a posting you found yourself from its URL (see
 [Adding a posting by link](#adding-a-posting-by-link)). From a posting you can open `/apply`, the fit analysis, or assisted applying.
 
@@ -75,6 +75,15 @@ Two ways to apply:
   shows a screenshot plus a table with the source of every value. You review and press **Enviar ahora**.
 - **Autopilot**: applies to your best-ranked postings on a schedule, within daily limits, using the cheapest
   engine that works (see [Browser agent and autopilot](#browser-agent-and-autopilot)).
+
+### Interview
+
+Interview preparation as a conversation. **Prepare interview** (from a job or a Pipeline card) opens a chat whose first
+answer is the `/interview` prep pack (what to decide, your 30-second pitch, gaps, questions to ask); you then reply in
+the same session to run a mock interview, ask for the likely technical questions or write up your STAR stories. Only the
+agent's answers are shown, with a one-line "what it is doing now" instead of its tool log (the full log stays in Agents).
+Follow-ups continue the same Claude Code session; agents that cannot resume get the transcript instead. The prep notes
+are still saved under `documents/applications/`.
 
 ### Portals
 

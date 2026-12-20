@@ -15,6 +15,7 @@ from app.features.applications.router import router as applications_router
 from app.features.browser_agent.router import router as automation_router
 from app.features.candidate.router import router as candidate_router
 from app.features.documents.router import router as documents_router
+from app.features.interview.router import router as interview_router
 from app.features.jobs.router import router as jobs_router
 from app.features.optimizer.router import router as optimizer_router
 from app.features.portals.router import router as portals_router
@@ -57,7 +58,7 @@ async def ai_error(_: Request, exc: AIError):
     return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
 
 
-for router in (applications_router, automation_router, candidate_router, documents_router, jobs_router, optimizer_router, portals_router, profile_router, ranking_router, runs_router, profiles_router, settings_router, sources_router, tracker_router):
+for router in (applications_router, automation_router, candidate_router, documents_router, interview_router, jobs_router, optimizer_router, portals_router, profile_router, ranking_router, runs_router, profiles_router, settings_router, sources_router, tracker_router):
     app.include_router(router)
 
 

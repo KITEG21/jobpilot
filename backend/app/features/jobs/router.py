@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal, get_db
+from app.features.interview import service as interview
 from app.features.jobs import intake, pipeline
 from app.features.runs import manager
 from app.features.search_profiles.service import profile_job_keys
@@ -80,3 +81,9 @@ class StageIn(BaseModel):
 def set_stage(key: str, body: StageIn):
     """Tracker status / note of a posting; its tracker row is created (as `drafted`) when it has none."""
     return pipeline.set_stage(key, body.status, body.note)
+
+
+@router.post("/{key}/interview")
+def prepare_interview(key: str, db: Session = Depends(get_db)):
+    """The interview preparation chat of this posting (its first turn starts when it is new)."""
+    return interview.open_chat(db, "", "", key)

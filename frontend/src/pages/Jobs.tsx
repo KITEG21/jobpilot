@@ -192,7 +192,16 @@ export default function JobsPage() {
                   <td className="px-4 py-3"><ScoreBadge score={j.rank_score} verdict={j.rank_verdict} /></td>
                   <td className="hidden px-4 py-3 whitespace-nowrap md:table-cell">{j.portal}</td>
                   <td className="hidden px-4 py-3 whitespace-nowrap tabular-nums text-slate-600 lg:table-cell dark:text-slate-400">{j.posted_date ?? "—"}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <button
+                      className="btn-primary !py-0.5"
+                      disabled={startAssisted.isPending}
+                      title="Open the application form for review"
+                      onClick={() => startAssisted.mutate({ job_key: j.key }, { onSuccess: (s) => navigate(`/apply?session=${s.id}`) })}
+                    >
+                      Apply
+                    </button>{" "}
+                    <button className="btn-ghost !py-0.5" onClick={() => setDetail(j.key)}>Manage</button>{" "}
                     <a className="btn-ghost !py-0.5" href={j.url} target="_blank" rel="noreferrer">Open ↗</a>
                   </td>
                 </tr>
@@ -282,22 +291,23 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <a className="btn-ghost" href={j.url} target="_blank" rel="noreferrer">Open posting ↗</a>
-            <button className="btn-primary" disabled={apply.isPending || runId != null} onClick={() => apply.mutate(j.url)}>
-              Prepare application (/apply)
+            <button
+              className="btn-primary"
+              disabled={assisted.isPending}
+              title={j.tracker?.cv_file ? "Uses the CV and cover letter of this draft" : "Opens the form now; prepare the CV and cover letter first if you want them attached"}
+              onClick={() => assisted.mutate({ job_key: j.key }, { onSuccess: (sess) => navigate(`/apply?session=${sess.id}`) })}
+            >
+              Apply
+            </button>
+            <button className="btn-ghost" disabled={apply.isPending || runId != null} onClick={() => apply.mutate(j.url)}
+              title="The agent evaluates the fit and drafts the CV and cover letter (/apply)">
+              Prepare CV and cover letter
             </button>
             <button className="btn-ghost" onClick={() => navigate(`/profile?tab=vacancies&job=${encodeURIComponent(j.key)}`)}
               title="Requirements, fit, gaps and a CV tailored to this posting">
               Analyze fit and tailor CV
             </button>
-            <button
-              className="btn-ghost"
-              disabled={assisted.isPending}
-              title={j.tracker ? "Uses the CV and cover letter of this draft" : "Prepare the CV and cover letter with /apply first so they can be attached"}
-              onClick={() => assisted.mutate({ job_key: j.key }, { onSuccess: (sess) => navigate(`/apply?session=${sess.id}`) })}
-            >
-              Assisted apply
-            </button>
+            <a className="btn-ghost" href={j.url} target="_blank" rel="noreferrer">Open posting ↗</a>
           </div>
           <div className="grid gap-3 rounded-xl bg-slate-100 p-3 sm:grid-cols-3 dark:bg-slate-800/60">
             <div>

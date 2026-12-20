@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { RunLog } from "../components/RunLog";
 import { Empty, ErrorBox, PageHeader } from "../components/ui";
-import { api, fileUrl } from "../lib/api";
+import { api, fileUrl, type Job } from "../lib/api";
 import { AutopilotPanel, MODE_LABEL, MODE_STYLE } from "./apply/Autopilot";
 
 export interface FormField {
@@ -77,10 +77,11 @@ export default function ApplyPage() {
         title="Apply"
         subtitle="JobPilot opens the form in a visible Chrome and fills in what it can justify; where the code falls short, Claude continues in the browser. It stops before submitting unless you enable auto-submit. CAPTCHAs are always yours."
       />
+      <StartApplication open={sessions.isSuccess && !current} onStarted={(id) => setParams({ session: String(id) })} />
       <AutopilotPanel />
       <ErrorBox error={sessions.error} />
       {sessions.isSuccess && !sessions.data.length && (
-        <Empty>Start from a job ("Assisted apply") or from a draft in the Pipeline.</Empty>
+        <Empty>No applications yet: pick a job above, paste a link, or start from a draft in the Pipeline.</Empty>
       )}
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
         {!!sessions.data?.length && (
@@ -100,6 +101,56 @@ export default function ApplyPage() {
         {current && <SessionView key={current} id={current} />}
       </div>
     </div>
+  );
+}
+
+/** Start an application without leaving the page: from an open job (best ranked first) or from a pasted link. */
+function StartApplication({ open, onStarted }: { open: boolean; onStarted: (sessionId: number) => void }) {
+  const [q, setQ] = useState("");
+  const [url, setUrl] = useState("");
+  const start = useStartApply();
+  const jobs = useQuery({
+    queryKey: ["jobs", "apply-picker", q],
+    queryFn: () => api.get<{ total: number; items: Job[] }>(`/jobs?status=new&status=ranked&limit=8${q ? `&q=${encodeURIComponent(q)}` : ""}`),
+  });
+  const go = (body: { job_key?: string; url?: string }) => start.mutate(body, { onSuccess: (s) => { setUrl(""); onStarted(s.id); } });
+
+  return (
+    <details className="card group mb-6" open={open}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+        <div>
+          <h3 className="font-semibold">Start an application</h3>
+          <p className="muted">Pick one of your open jobs or paste a link: the form opens here for review.</p>
+        </div>
+        <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      <div className="mt-4 grid gap-5 lg:grid-cols-2">
+        <div className="space-y-2">
+          <input className="input" value={q} placeholder="Search your open jobs: title, company…" onChange={(e) => setQ(e.target.value)} />
+          <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 dark:divide-slate-800 dark:border-slate-800">
+            {jobs.data?.items.map((j) => (
+              <li key={j.key} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{j.title}</div>
+                  <div className="muted truncate text-xs">{j.company}{j.rank_score != null ? ` · ${j.rank_score}/100` : ""}</div>
+                </div>
+                <button className="btn-primary !py-0.5 shrink-0" disabled={start.isPending} onClick={() => go({ job_key: j.key })}>Apply</button>
+              </li>
+            ))}
+            {jobs.isSuccess && !jobs.data.items.length && <li className="muted px-3 py-4 text-center text-sm">No open jobs match.</li>}
+          </ul>
+        </div>
+        <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (url.trim()) go({ url: url.trim() }); }}>
+          <label className="label">Or paste the link of a posting</label>
+          <div className="flex gap-2">
+            <input className="input" value={url} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
+            <button className="btn-primary shrink-0" disabled={start.isPending || !url.trim().startsWith("http")}>Open form</button>
+          </div>
+          <p className="muted text-xs">To also keep it in your Jobs list and rank it, use "Add by link" in Jobs.</p>
+        </form>
+      </div>
+      <ErrorBox error={start.error || jobs.error} />
+    </details>
   );
 }
 

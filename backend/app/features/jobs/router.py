@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal, get_db
-from app.features.jobs import intake
+from app.features.jobs import intake, pipeline
 from app.features.runs import manager
 from app.features.search_profiles.service import profile_job_keys
 from app.workspace import seen_jobs, tools, tracker
@@ -69,3 +69,14 @@ class StatusIn(BaseModel):
 @router.put("/{key}/status")
 def set_status(key: str, body: StatusIn):
     return seen_jobs.set_status(key, body.status, body.reason)
+
+
+class StageIn(BaseModel):
+    status: str | None = None
+    note: str | None = None
+
+
+@router.post("/{key}/stage")
+def set_stage(key: str, body: StageIn):
+    """Tracker status / note of a posting; its tracker row is created (as `drafted`) when it has none."""
+    return pipeline.set_stage(key, body.status, body.note)

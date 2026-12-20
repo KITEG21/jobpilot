@@ -216,20 +216,37 @@ export default function JobsPage() {
   );
 }
 
+const STAGES = [
+  ["drafted", "Draft"], ["applied", "Applied"], ["interview", "Interview"], ["offer", "Offer"], ["hired", "Hired"],
+  ["rejected", "Rejected"], ["no_response", "No response"], ["offer_declined", "Offer declined"], ["withdrawn", "Withdrawn"],
+] as const;
+
 function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void }) {
+  const qc = useQueryClient();
   const job = useQuery({ queryKey: ["job", jobKey], queryFn: () => api.get<Job>(`/jobs/${encodeURIComponent(jobKey)}`) });
   const [runId, setRunId] = useState<number | null>(null);
+  const [stage, setStage] = useState("");
+  const [note, setNote] = useState("");
   const navigate = useNavigate();
   const assisted = useStartApply();
   const apply = useMutation({
     mutationFn: (url: string) => startWorkflow("apply", url),
     onSuccess: (r) => setRunId(r.id),
   });
+  const saveStage = useMutation({
+    mutationFn: () => api.post(`/jobs/${encodeURIComponent(jobKey)}/stage`, { status: stage && stage !== job.data?.tracker?.status ? stage : null, note: note || null }),
+    onSuccess: () => {
+      setNote("");
+      setStage("");
+      qc.invalidateQueries({ queryKey: ["job", jobKey] });
+      qc.invalidateQueries({ queryKey: ["tracker"] });
+    },
+  });
   const j = job.data;
 
   return (
     <Modal title={j ? j.title : "Job"} onClose={onClose} wide xl={!!j?.tracker}>
-      <ErrorBox error={job.error || apply.error || assisted.error} />
+      <ErrorBox error={job.error || apply.error || assisted.error || saveStage.error} />
       {j && (
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center gap-2">
@@ -282,6 +299,25 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
               Assisted apply
             </button>
           </div>
+          <div className="grid gap-3 rounded-xl bg-slate-100 p-3 sm:grid-cols-3 dark:bg-slate-800/60">
+            <div>
+              <label className="label">Pipeline status</label>
+              <select className="input" value={stage || j.tracker?.status || ""} onChange={(e) => setStage(e.target.value)}>
+                {!j.tracker && <option value="">Not in the pipeline</option>}
+                {STAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label">Note (added with the date)</label>
+              <div className="flex gap-2">
+                <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. recruiter called" />
+                <button className="btn-primary shrink-0" disabled={saveStage.isPending || (!stage && !note.trim())} onClick={() => saveStage.mutate()}>
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+
           {j.tracker && (
             <div className="border-t border-slate-200/80 pt-4 dark:border-slate-800">
               <DocumentsPanel rowId={j.tracker.id} />

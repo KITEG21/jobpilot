@@ -44,7 +44,8 @@ where you act on it.
 <img src="docs/screenshots/jobs.png" alt="Jobs: filterable list of postings with score and portal" width="900">
 
 All postings found so far (`seen_jobs.json`). Filter by status, search profile, portal or minimum score; select several to
-**rank with AI** or **discard** in bulk. **Add by link** adds a posting you found yourself from its URL (see
+**rank with AI** or **discard** in bulk. Opening a posting also lets you set its pipeline status and add a note (a tracker
+row is created for it when it has none). **Add by link** adds a posting you found yourself from its URL (see
 [Adding a posting by link](#adding-a-posting-by-link)). From a posting you can open `/apply`, the fit analysis, or assisted applying.
 
 ### Search profiles

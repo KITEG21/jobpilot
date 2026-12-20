@@ -93,7 +93,7 @@ export function ProfileEditor() {
       {draft && <Editor value={draft} onChange={setDraft} />}
 
       {dirty && (
-        <div className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-3xl animate-pop-in items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lift backdrop-blur md:left-72 dark:border-slate-700 dark:bg-slate-900/95">
+        <div className="fixed right-4 bottom-4 left-4 z-30 mx-auto flex max-w-3xl animate-pop-in items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lift backdrop-blur md:left-[calc(var(--sidebar-w)+1rem)] dark:border-slate-700 dark:bg-slate-900/95">
           <span className="text-sm font-medium">Unsaved changes</span>
           <div className="flex gap-2">
             <button className="btn-ghost" onClick={() => setDraft(saved ? structuredClone(saved) : null)}>Discard</button>

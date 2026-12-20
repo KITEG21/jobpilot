@@ -39,6 +39,14 @@ The landing page: how many postings are new or ranked, the tracker funnel (draft
 the best-ranked open postings, what closes in the next 7 days, and open postings per portal. Every card links to the page
 where you act on it.
 
+### Assistant
+
+A chat that sees your open jobs, tracker and search profiles and does what you ask: *"discard the Beta posting"*,
+*"move Acme to interview"*, *"prepare the interview for the ML role"*, *"run my search profiles"*, *"open the application
+for the best-ranked job"*. Every action it runs is listed under its reply, with a link or live progress. It can open an
+application form for review but never submits one, and it does not edit your profile or CV. Pick its AI in
+**AI settings** (task "Chat assistant").
+
 ### Jobs
 
 <img src="docs/screenshots/jobs.png" alt="Jobs: filterable list of postings with score and portal" width="900">

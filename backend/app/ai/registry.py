@@ -16,6 +16,7 @@ TASKS = {
     "profile_audit": "Profile audit and optimization (CV, LinkedIn, GitHub, vacancies)",
     "form_answers": "Form answers",
     "agent_workflows": "Framework workflows (/scrape, /apply, /interview…)",
+    "assistant": "Chat assistant",
 }
 
 # Cheap and fast first for triage; strongest first for writing; only CLI agents run workflows
@@ -24,6 +25,7 @@ DEFAULT_ROUTES = {
     "profile_audit": ["claude_code", "anthropic", "gemini", "opencode_cli", "codex", "openai", "groq"],
     "form_answers": ["claude_code", "anthropic", "gemini", "openai", "groq", "opencode_cli"],
     "agent_workflows": ["claude_code", "codex", "opencode_cli", "gemini_cli"],
+    "assistant": ["claude_code", "anthropic", "gemini", "openai", "groq", "opencode_cli"],
 }
 
 

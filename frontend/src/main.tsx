@@ -5,6 +5,7 @@ import { BrowserRouter, NavLink, Route, Routes, useLocation } from "react-router
 import {
   IconBot,
   IconBriefcase,
+  IconChat,
   IconMic,
   IconCompass,
   IconDashboard,
@@ -21,6 +22,7 @@ import {
 import "./index.css";
 import AgentsPage from "./pages/Agents";
 import ApplyPage from "./pages/Apply";
+import AssistantPage from "./pages/Assistant";
 import DashboardPage from "./pages/Dashboard";
 import InterviewPage from "./pages/Interview";
 import JobsPage from "./pages/Jobs";
@@ -36,6 +38,7 @@ const queryClient = new QueryClient({
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: IconDashboard },
+  { to: "/assistant", label: "Assistant", icon: IconChat },
   { to: "/jobs", label: "Jobs", icon: IconBriefcase },
   { to: "/search-profiles", label: "Search profiles", icon: IconSearch },
   { to: "/profile", label: "My profile", icon: IconUser },
@@ -171,6 +174,7 @@ function Layout() {
         <div key={location.pathname} className="mx-auto w-full max-w-7xl animate-page-in">
           <Routes>
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/assistant" element={<AssistantPage />} />
             <Route path="/jobs" element={<JobsPage />} />
             <Route path="/search-profiles" element={<ProfilesPage />} />
             <Route path="/profile" element={<ProfilePage />} />

@@ -75,6 +75,41 @@ def test_add_refuses_what_was_already_applied(needs_tools, monkeypatch):
         intake.add(None, _Run(), "https://beta.test/new-link", title="API Engineer", company="Beta", text="x " * 200, rank=False)
 
 
+def test_add_by_text_alone(needs_tools, monkeypatch):
+    """No link (the page cannot be read, or there is none): the AI reads role and company from the text."""
+    def fail(url):
+        raise AssertionError("no page to fetch")
+
+    monkeypatch.setattr(intake, "_fetch_html", fail)
+    monkeypatch.setattr(intake.ranking, "fetch_posting", lambda job: fail(job))
+    monkeypatch.setattr(intake.tools, "posting_guard", lambda text: {"text": text, "clean": True, "verdict": "clean"})
+    monkeypatch.setattr(intake.registry, "complete_json", lambda db, task, system, prompt, schema, provider=None: (schema(
+        title="Data Engineer", company="Delta", location="Lisbon", posted_date=None, deadline="2027-02-01"), "fake"))
+    ranked = []
+    monkeypatch.setattr(intake.ranking, "triage", lambda db, keys, limit, lr, texts=None: ranked.append(texts))
+    text = "Delta is hiring a Data Engineer in Lisbon. Python, Spark, Airflow. " * 3
+    out = intake.add(None, _Run(), "", text=text)
+    job = seen_jobs.get(out["key"])
+    assert (job["title"], job["company"], job["location"], job["deadline"]) == ("Data Engineer", "Delta", "Lisbon", "2027-02-01")
+    assert intake.is_manual_url(job["url"]) and job["posting_file"].endswith("Delta - Data Engineer.txt")
+    assert ranked == [{out["key"]: text.strip()}]
+    # The same text again is recognised, not added twice
+    assert intake.add(None, _Run(), "", text=text, rank=False)["existing"]
+
+
+def test_add_by_text_needs_enough_text():
+    with pytest.raises(AppError, match="text"):
+        intake.add(None, _Run(), "", text="Data Engineer")
+
+
+def test_text_only_postings_have_no_form_to_open(workspace):
+    from app.features.applications import service as applications
+
+    url = intake.manual_url("Delta", "Data Engineer", "x")
+    with pytest.raises(AppError, match="added from its text"):
+        applications.create(None, None, None, url, None, None)
+
+
 def test_add_needs_a_link():
     with pytest.raises(AppError):
         intake.add(None, _Run(), "acme.test/jobs/1")

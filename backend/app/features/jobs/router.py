@@ -29,7 +29,7 @@ def list_jobs(
 
 
 class IntakeIn(BaseModel):
-    url: str
+    url: str = ""
     title: str = ""
     company: str = ""
     text: str = ""
@@ -38,12 +38,13 @@ class IntakeIn(BaseModel):
 
 @router.post("/intake")
 def add_by_link(body: IntakeIn):
-    """Add a posting from its link; the run summary carries its key, for the next step of the flow."""
+    """Add a posting from its link or its pasted text; the run summary carries its key, for the next step of the flow."""
     def fn(lr):
         with SessionLocal() as db:
             return intake.add(db, lr, body.url, body.title, body.company, body.text, body.rank)
 
-    return {"run_id": manager.start_task("intake", "Add job by link", fn)}
+    title = "Add job by link" if body.url.strip() else "Add job by text"
+    return {"run_id": manager.start_task("intake", title, fn)}
 
 
 @router.get("/stats")

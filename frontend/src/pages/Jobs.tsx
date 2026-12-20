@@ -1,12 +1,56 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useStartApply } from "./Apply";
-import { AddJobModal, type NextStep } from "../components/AddJob";
+import { AddJobModal, type AddMode, type NextStep } from "../components/AddJob";
 import { DocumentsPanel } from "../components/DocumentsPanel";
 import { RunLog } from "../components/RunLog";
 import { Empty, ErrorBox, Gate, Modal, PageHeader, ScoreBadge } from "../components/ui";
-import { api, startWorkflow, type Job, type SearchProfile } from "../lib/api";
+import { api, isTextOnly, startWorkflow, type Job, type SearchProfile } from "../lib/api";
+
+/** "+ Add" button with its two ways of adding a posting. */
+function AddMenu({ onPick }: { onPick: (mode: AddMode) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const items: [AddMode, string, string][] = [
+    ["link", "Add by link", "Paste the posting URL; its details are read from the page"],
+    ["text", "Add by text", "Paste the posting itself, for pages that cannot be read"],
+  ];
+  return (
+    <div ref={box} className="relative">
+      <button className="btn-primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="text-base leading-none">+</span> Add <span className={`text-xs transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-30 mt-1.5 w-72 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+          {items.map(([mode, label, hint]) => (
+            <button
+              key={mode}
+              role="menuitem"
+              className="block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+              onClick={() => { setOpen(false); onPick(mode); }}
+            >
+              <span className="font-medium">{label}</span>
+              <span className="muted block text-xs">{hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const STATUS_OPTIONS = [
   { value: "new,ranked", label: "Open (new + ranked)" },
@@ -24,7 +68,9 @@ export default function JobsPage() {
   const navigate = useNavigate();
   const startAssisted = useStartApply();
   // ?url=… opens the form already filled in (e.g. from a bookmarklet)
-  const [adding, setAdding] = useState<string | null>(searchParams.get("url"));
+  const [adding, setAdding] = useState<{ mode: AddMode; url: string } | null>(
+    searchParams.get("url") != null ? { mode: "link", url: searchParams.get("url") ?? "" } : null,
+  );
   const [profileId, setProfileId] = useState(searchParams.get("profile") ?? "");
   const [portal, setPortal] = useState("");
   const [q, setQ] = useState("");
@@ -101,7 +147,7 @@ export default function JobsPage() {
         subtitle="The postings in job_scraper/seen_jobs.json: the same ones /scrape and /rank see."
         actions={
           <>
-            <button className="btn-primary" onClick={() => setAdding("")}>Add by link</button>
+            <AddMenu onPick={(mode) => setAdding({ mode, url: "" })} />
             <button className="btn-ghost" disabled={!selected.size || triage.isPending} onClick={() => triage.mutate([...selected])}>
               Rank with AI ({selected.size})
             </button>
@@ -193,16 +239,24 @@ export default function JobsPage() {
                   <td className="hidden px-4 py-3 whitespace-nowrap md:table-cell">{j.portal}</td>
                   <td className="hidden px-4 py-3 whitespace-nowrap tabular-nums text-slate-600 lg:table-cell dark:text-slate-400">{j.posted_date ?? "—"}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <button
-                      className="btn-primary !py-0.5"
-                      disabled={startAssisted.isPending}
-                      title="Open the application form for review"
-                      onClick={() => startAssisted.mutate({ job_key: j.key }, { onSuccess: (s) => navigate(`/apply?session=${s.id}`) })}
-                    >
-                      Apply
-                    </button>{" "}
-                    <button className="btn-ghost !py-0.5" onClick={() => setDetail(j.key)}>Manage</button>{" "}
-                    <a className="btn-ghost !py-0.5" href={j.url} target="_blank" rel="noreferrer">Open ↗</a>
+                    {isTextOnly(j.url) ? (
+                      <span className="badge mr-1 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400" title="Added from its text: there is no page or form to open">
+                        from text
+                      </span>
+                    ) : (
+                      <>
+                        <button
+                          className="btn-primary !py-0.5"
+                          disabled={startAssisted.isPending}
+                          title="Open the application form for review"
+                          onClick={() => startAssisted.mutate({ job_key: j.key }, { onSuccess: (s) => navigate(`/apply?session=${s.id}`) })}
+                        >
+                          Apply
+                        </button>{" "}
+                      </>
+                    )}
+                    <button className="btn-ghost !py-0.5" onClick={() => setDetail(j.key)}>Manage</button>
+                    {!isTextOnly(j.url) && <>{" "}<a className="btn-ghost !py-0.5" href={j.url} target="_blank" rel="noreferrer">Open ↗</a></>}
                   </td>
                 </tr>
               ))}
@@ -219,7 +273,7 @@ export default function JobsPage() {
       )}
 
       {detail && <JobDetail jobKey={detail} onClose={() => setDetail(null)} />}
-      {adding != null && <AddJobModal initialUrl={adding} onClose={() => { setAdding(null); if (searchParams.get("url")) setSearchParams({}); }} onAdded={added} />}
+      {adding != null && <AddJobModal initialUrl={adding.url} initialMode={adding.mode} onClose={() => { setAdding(null); if (searchParams.get("url")) setSearchParams({}); }} onAdded={added} />}
       <ErrorBox error={startAssisted.error} />
     </div>
   );
@@ -298,14 +352,18 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button
+            {isTextOnly(j.url) ? (
+              <p className="muted basis-full text-xs">
+                Added from its text: there is no form to open. To apply, paste the link of its application page in Apply → "Start an application".
+              </p>
+            ) : <button
               className="btn-primary"
               disabled={assisted.isPending}
               title={j.tracker?.cv_file ? "Uses the CV and cover letter of this draft" : "Opens the form now; prepare the CV and cover letter first if you want them attached"}
               onClick={() => assisted.mutate({ job_key: j.key }, { onSuccess: (sess) => navigate(`/apply?session=${sess.id}`) })}
             >
               Apply
-            </button>
+            </button>}
             <button className="btn-ghost" disabled={apply.isPending || runId != null} onClick={() => apply.mutate(j.url)}
               title="The agent evaluates the fit and drafts the CV and cover letter (/apply)">
               Prepare CV and cover letter
@@ -318,7 +376,7 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
               title="Requirements, fit, gaps and a CV tailored to this posting">
               Analyze fit and tailor CV
             </button>
-            <a className="btn-ghost" href={j.url} target="_blank" rel="noreferrer">Open posting ↗</a>
+            {!isTextOnly(j.url) && <a className="btn-ghost" href={j.url} target="_blank" rel="noreferrer">Open posting ↗</a>}
           </div>
           <div className="grid gap-3 rounded-xl bg-slate-100 p-3 sm:grid-cols-3 dark:bg-slate-800/60">
             <div>

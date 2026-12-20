@@ -54,8 +54,8 @@ application form for review but never submits one, and it does not edit your pro
 All postings found so far (`seen_jobs.json`). Filter by status, search profile, portal or minimum score; select several to
 **rank with AI** or **discard** in bulk. Each row has an **Apply** button that opens the application form straight away,
 and **Manage** opens the posting to set its pipeline status, add a note, prepare the interview or draft the CV and cover
-letter (a tracker row is created for it when it has none). **Add by link** adds a posting you found yourself from its URL (see
-[Adding a posting by link](#adding-a-posting-by-link)). From a posting you can open `/apply`, the fit analysis, or assisted applying.
+letter (a tracker row is created for it when it has none). **+ Add** adds a posting you found yourself, **by link** (its URL) or **by text** (the
+posting pasted, for pages that cannot be read); see [Adding a posting](#adding-a-posting). From a posting you can open `/apply`, the fit analysis, or assisted applying.
 
 ### Search profiles
 
@@ -129,7 +129,7 @@ bar), the LinkedIn, GitHub and portfolio optimizers, the vacancy analyzer and th
 flowchart LR
     subgraph Find
         P["Search profiles<br/>(queries, schedule)"] --> S["Scrape<br/>portal CLIs + sources<br/>(no tokens)"]
-        L["Add by link"] --> N
+        L["Add by link or text"] --> N
         S --> D["Dedup against<br/>seen_jobs + tracker"] --> N["Jobs<br/>status: new"]
     end
     subgraph Filter
@@ -274,9 +274,9 @@ There are two kinds of AI work:
   - Claude Code runs the slash command natively.
   - The other agents are told to follow the command file, as `AGENTS.md` describes.
 
-### Adding a posting by link
+### Adding a posting
 
-Jobs → "Add by link" (or `/jobs?url=<link>`, handy as a bookmarklet):
+Jobs → **+ Add** → "Add by link" (or `/jobs?url=<link>`, handy as a bookmarklet) or "Add by text":
 
 1. Title, company, location, publication date and deadline come from the page's schema.org `JobPosting`, which most
    job sites and every major ATS publish; else from the page title; else the cheap `rank_triage` model reads the posting.
@@ -284,6 +284,11 @@ Jobs → "Add by link" (or `/jobs?url=<link>`, handy as a bookmarklet):
    saved to `documents/postings/<Company> - <Title>.txt` (the engine's drop folder) and linked from the posting as
    `posting_file`, so ranking, the fit analysis, assisted applying and `/apply` (which receives the text instead of
    the URL) read it instead of failing on the page again. Pasting text for a posting already added attaches it.
+   **Add by text** needs only the pasted posting: the AI reads the role, company, location and dates from it (typed
+   values win), and the link is optional. A posting with no link gets a placeholder URL
+   (`https://jobpilot.local/posting/<slug>-<hash>`), because `scrape_state.py` identifies entries by URL; it shows as
+   "from text", with no Open or Apply button, since there is no form to open. When a link fails, the form offers to
+   switch to "by text" and keeps the link.
 2. `tools/scrape_state.py` dedups and stores it like a scraped posting (`fit: high`, the matching portal when there is
    one, so `/rank` can use its CLI). A posting already in the tracker as applied is refused; one already seen is opened.
 3. It is ranked right away (optional), with the pasted text when the page cannot be fetched.

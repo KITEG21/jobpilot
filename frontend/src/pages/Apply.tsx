@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { RunLog } from "../components/RunLog";
 import { Empty, ErrorBox, PageHeader } from "../components/ui";
-import { api, fileUrl, type Job } from "../lib/api";
+import { api, fileUrl, isTextOnly, type Job } from "../lib/api";
 import { AutopilotPanel, MODE_LABEL, MODE_STYLE } from "./apply/Autopilot";
 
 export interface FormField {
@@ -134,7 +134,11 @@ function StartApplication({ open, onStarted }: { open: boolean; onStarted: (sess
                   <div className="truncate font-medium">{j.title}</div>
                   <div className="muted truncate text-xs">{j.company}{j.rank_score != null ? ` · ${j.rank_score}/100` : ""}</div>
                 </div>
-                <button className="btn-primary !py-0.5 shrink-0" disabled={start.isPending} onClick={() => go({ job_key: j.key })}>Apply</button>
+                {isTextOnly(j.url) ? (
+                  <span className="muted shrink-0 text-xs" title="Added from its text: paste the link of its application page on the right">no link</span>
+                ) : (
+                  <button className="btn-primary !py-0.5 shrink-0" disabled={start.isPending} onClick={() => go({ job_key: j.key })}>Apply</button>
+                )}
               </li>
             ))}
             {jobs.isSuccess && !jobs.data.items.length && <li className="muted px-3 py-4 text-center text-sm">No open jobs match.</li>}
@@ -146,7 +150,7 @@ function StartApplication({ open, onStarted }: { open: boolean; onStarted: (sess
             <input className="input" value={url} placeholder="https://…" onChange={(e) => setUrl(e.target.value)} />
             <button className="btn-primary shrink-0" disabled={start.isPending || !url.trim().startsWith("http")}>Open form</button>
           </div>
-          <p className="muted text-xs">To also keep it in your Jobs list and rank it, use "Add by link" in Jobs.</p>
+          <p className="muted text-xs">To also keep it in your Jobs list and rank it, use "+ Add" in Jobs.</p>
         </form>
       </div>
       <ErrorBox error={start.error || jobs.error} />

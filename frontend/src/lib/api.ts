@@ -163,6 +163,11 @@ export function startWorkflow(command: string, args = "", provider?: string, res
   return api.post<{ id: number }>("/runs/workflow", { command, arguments: args, provider, resume });
 }
 
+/** A posting added from its text alone: its link is a placeholder, with no page or form behind it. */
+export function isTextOnly(url?: string | null) {
+  return !!url && url.startsWith("https://jobpilot.local/");
+}
+
 export function fileUrl(path: string) {
   return `/api/tracker/file?path=${encodeURIComponent(path)}`;
 }

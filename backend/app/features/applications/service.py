@@ -24,6 +24,7 @@ from app.features.applications.answers import answer_fields
 from app.features.applications.models import ApplySession
 from app.features.browser_agent import agent, briefs
 from app.features.browser_agent import config as automation
+from app.features.jobs.intake import is_manual_url
 from app.features.profile_audit.importers import read_document
 from app.features.ranking.service import fetch_posting
 from app.features.runs import manager
@@ -85,6 +86,9 @@ def create(db: Session, job_key: str | None, tracker_row: int | None, url: str |
             tracker_row = row["id"] if row else None
     if not url or not url.startswith("http"):
         raise AppError("The posting URL is missing", 422)
+    if is_manual_url(url):
+        raise AppError("This job was added from its text, so there is no form to open: paste the link of its application "
+                       "page in Apply → “Start an application”", 422)
     session = ApplySession(
         job_key=job_key, tracker_row=tracker_row, company=company or "?", role=role or "?",
         url=url, form_url=forms.apply_url(url), ats=forms.detect_ats(url), status="opening",

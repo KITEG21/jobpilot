@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { RunLog } from "../../components/RunLog";
+import { IconUpload } from "../../components/icons";
 import { ErrorBox } from "../../components/ui";
 import { api } from "../../lib/api";
 import { EMPTY_PROFILE, when, type Profile, type ProfileResponse } from "./types";
@@ -53,10 +54,12 @@ export function ProfileEditor() {
 
   return (
     <div className="space-y-4 pb-20">
-      <SourcesCard
-        hasProfile={st.exists}
+      <TruthCard
+        exists={st.exists || !!draft}
+        appliedAt={st.applied_at}
+        pending={st.exists && !dirty && (st.dirty || !st.applied_at)}
         busy={busy}
-        onGenerate={() => (!st.exists || confirm("The profile will be rebuilt from your sources. What you edited is used as a base and a copy is kept. Continue?")) && generate.mutate(true)}
+        onApply={() => apply.mutate()}
       />
 
       {!!st.drift.length && (
@@ -64,15 +67,12 @@ export function ProfileEditor() {
           Agents added or changed data in {st.drift.map((d) => DRIFT_LABEL[d] ?? d).join(", ")} since the last time. Merge it so your profile stays the source of truth.
         </Banner>
       )}
-      {st.exists && !dirty && (st.dirty || !st.applied_at) && (
-        <Banner tone="indigo" action={<button className="btn-primary" disabled={busy} onClick={() => apply.mutate()}>Apply to the engine</button>}>
-          {st.applied_at ? "There are saved changes that are not in the engine yet." : "Your profile has not been applied to the engine yet."} Applying regenerates
-          01-candidate-profile.md, CLAUDE.md's section and the master CV (with a backup), and compiles the PDF.
-        </Banner>
-      )}
-      {st.applied_at && !st.dirty && !st.drift.length && !dirty && (
-        <p className="muted text-xs">Applied to the engine on {when(st.applied_at)}. Workflows (/apply, /redraft…) already use this version.</p>
-      )}
+
+      <SourcesCard
+        hasProfile={st.exists}
+        busy={busy}
+        onGenerate={() => (!st.exists || confirm("The profile will be rebuilt from your sources. What you edited is used as a base and a copy is kept. Continue?")) && generate.mutate(true)}
+      />
 
       {runId && (
         <div className="card">
@@ -101,6 +101,55 @@ export function ProfileEditor() {
             <button className="btn-primary" disabled={busy} onClick={() => apply.mutate()}>Save and apply</button>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+const FEEDS = ["Master CV", "LinkedIn", "GitHub", "Portfolio", "/apply and forms", "Job ranking"];
+
+/** States what this page is: the one place facts live, and what reads them. */
+function TruthCard({ exists, appliedAt, pending, busy, onApply }: { exists: boolean; appliedAt: string | null; pending: boolean; busy: boolean; onApply: () => void }) {
+  return (
+    <div className="card relative overflow-hidden border-indigo-200/80 dark:border-indigo-500/30">
+      <div aria-hidden="true" className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-indigo-500/10 blur-3xl" />
+      <div className="relative flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold tracking-tight">Master profile</h2>
+            <span className="badge bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200">Source of truth</span>
+          </div>
+          <p className="muted mt-1 leading-relaxed">
+            Every fact about you lives here, once. Edit it here and apply: your CV, LinkedIn, GitHub, portfolio and the agents are rebuilt from it, never the other way round.
+          </p>
+        </div>
+        {exists && (
+          pending ? (
+            <div className="flex flex-col items-end gap-1.5">
+              <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                <span className="size-1.5 rounded-full bg-current" />
+                {appliedAt ? "Saved changes not applied" : "Not applied yet"}
+              </span>
+              <button className="btn-primary" disabled={busy} onClick={onApply}>Apply to the engine</button>
+            </div>
+          ) : appliedAt ? (
+            <span className="badge bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" title={`Applied on ${when(appliedAt)}`}>
+              <span className="size-1.5 rounded-full bg-current" />
+              In sync · applied {when(appliedAt)}
+            </span>
+          ) : null
+        )}
+      </div>
+      <div className="relative mt-4 flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="mr-1 font-medium text-slate-500 dark:text-slate-400">Feeds →</span>
+        {FEEDS.map((f) => (
+          <span key={f} className="rounded-full border border-slate-200 bg-white/70 px-2.5 py-0.5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">{f}</span>
+        ))}
+      </div>
+      {pending && (
+        <p className="muted relative mt-3 text-xs">
+          Applying regenerates 01-candidate-profile.md, CLAUDE.md's section and the master CV (with a backup), and compiles the PDF.
+        </p>
       )}
     </div>
   );
@@ -150,23 +199,31 @@ function SourcesCard({ hasProfile, busy, onGenerate }: { hasProfile: boolean; bu
   const summary = [inputs.cv_file && "CV", inputs.linkedin_file && "LinkedIn", inputs.github && "GitHub", inputs.portfolio && "portfolio"].filter(Boolean).join(" · ");
 
   return (
-    <div className="card space-y-3">
+    <div className="space-y-3 rounded-2xl border border-dashed border-slate-300 p-4 dark:border-slate-700">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-semibold">Sources</h2>
-          <p className="muted">{summary ? `Will use: ${summary}, in addition to your current engine profile.` : "Choose where to build your profile from."}</p>
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            <IconUpload />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-semibold">Import from existing material</h2>
+            <p className="muted">
+              {summary ? `Reads ${summary} to build or refresh this profile.` : "Point at a CV file, a LinkedIn export, GitHub or your site to build this profile."} Only an input: after
+              importing, edit the profile below.
+            </p>
+          </div>
         </div>
         <div className="flex gap-2">
-          <button className="btn-ghost" onClick={() => setOpen(!open)}>{open ? "Hide" : "Change sources"}</button>
+          <button className="btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Choose files"}</button>
           <button className="btn-primary" disabled={busy || saveInputs.isPending} onClick={() => saveInputs.mutateAsync(inputs).then(onGenerate)}>
-            {hasProfile ? "Regenerate from sources" : "Generate my profile"}
+            {hasProfile ? "Re-import" : "Build my profile"}
           </button>
         </div>
       </div>
       {open && (
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <label className="label">CV (PDF, .tex, .docx)</label>
+            <label className="label">An existing CV file (PDF, .tex, .docx)</label>
             <select className="input" value={inputs.cv_file ?? ""} onChange={(e) => set("cv_file", e.target.value)}>
               <option value="">— none —</option>
               {docs.cv.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -436,22 +493,41 @@ function ListEditor<T>({ items, onChange, blank, addLabel, head, render }: {
     [next[i], next[i + d]] = [next[i + d], next[i]];
     onChange(next);
   };
+  // Items start collapsed to their one-line heading; a freshly added one opens for editing.
+  const [added, setAdded] = useState<number | null>(null);
+  // Buttons live in the <summary>: keep their clicks from toggling the item.
+  const act = (fn: () => void) => (e: MouseEvent) => {
+    e.preventDefault();
+    fn();
+  };
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {items.map((item, i) => (
-        <div key={i} className="space-y-3 rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-medium text-slate-600 dark:text-slate-300">{head(item)}</span>
-            <div className="flex shrink-0 gap-1">
-              <button type="button" className="btn-ghost !h-7 !px-2" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-              <button type="button" className="btn-ghost !h-7 !px-2" title="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}>↓</button>
-              <button type="button" className="btn-ghost !h-7 !px-2 hover:!text-red-600" title="Remove" onClick={() => onChange(items.filter((_, j) => j !== i))}>✕</button>
-            </div>
-          </div>
-          {render(item, (x) => set(i, x))}
-        </div>
+        <details key={i} open={added === i} className="group/item rounded-xl border border-slate-200/80 transition-colors open:bg-slate-50/50 dark:border-slate-800 dark:open:bg-slate-800/20">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 select-none">
+            <span className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="text-xs text-slate-400 transition-transform group-open/item:rotate-90">▶</span>
+              <span className="truncate text-sm font-medium text-slate-700 dark:text-slate-200">{head(item)}</span>
+            </span>
+            <span className="flex shrink-0 gap-1">
+              <button type="button" className="btn-ghost !h-7 !px-2" title="Move up" aria-label="Move up" disabled={i === 0} onClick={act(() => move(i, -1))}>↑</button>
+              <button type="button" className="btn-ghost !h-7 !px-2" title="Move down" aria-label="Move down" disabled={i === items.length - 1} onClick={act(() => move(i, 1))}>↓</button>
+              <button type="button" className="btn-ghost !h-7 !px-2 hover:!text-red-600" title="Remove" aria-label="Remove" onClick={act(() => onChange(items.filter((_, j) => j !== i)))}>✕</button>
+            </span>
+          </summary>
+          <div className="space-y-3 border-t border-slate-200/80 p-3 dark:border-slate-800">{render(item, (x) => set(i, x))}</div>
+        </details>
       ))}
-      <button type="button" className="btn-ghost w-full border-dashed" onClick={() => onChange([...items, structuredClone(blank)])}>+ {addLabel}</button>
+      <button
+        type="button"
+        className="btn-ghost w-full border-dashed"
+        onClick={() => {
+          setAdded(items.length);
+          onChange([...items, structuredClone(blank)]);
+        }}
+      >
+        + {addLabel}
+      </button>
     </div>
   );
 }

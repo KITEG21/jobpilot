@@ -1,6 +1,7 @@
 [project]
 name = "jobpilot"
 version = "0.1.0"
+license = "MIT"
 description = "Web cockpit for an ai-job-search workspace: multi-AI, saved searches, profile audit, assisted applying"
 requires-python = ">=3.12"
 dependencies = [

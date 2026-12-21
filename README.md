@@ -12,7 +12,8 @@ engine on first start. The workspace files are the source of truth: JobPilot rea
 `/apply` run from a terminal inside `workspace/` work on the same data.
 
 **Contents:** [Overview](#overview) · [Quick tour](#quick-tour) · [How it fits together](#how-it-fits-together) ·
-[Run](#run) · [Data](#data) · [What it does](#what-it-does) · [Safety notes](#safety-notes)
+[Run](#run) · [Data](#data) · [What it does](#what-it-does) · [Safety notes](#safety-notes) ·
+[License](#license) · [Acknowledgements](#acknowledgements)
 
 ## Overview
 
@@ -44,8 +45,26 @@ where you act on it.
 A chat that sees your open jobs, tracker and search profiles and does what you ask: *"discard the Beta posting"*,
 *"move Acme to interview"*, *"prepare the interview for the ML role"*, *"run my search profiles"*, *"open the application
 for the best-ranked job"*. Every action it runs is listed under its reply, with a link or live progress. It can open an
-application form for review but never submits one, and it does not edit your profile or CV. Pick its AI in
-**AI settings** (task "Chat assistant").
+application form for review but never submits one. It can also record what you tell it about yourself (new skills, a
+certification, an achievement at a company) in your profile as small, validated edits; the previous version is kept and the
+CV is only regenerated when you ask. Pick its AI in **AI settings** (task "Chat assistant").
+
+### Tutor
+
+A growth plan built from your profile and from what the postings you ranked asked for (the strengths and gaps the ranking
+found, counted so repeated gaps stand out). It lists what to learn (technologies, patterns and practices, each with a
+learning path, ways to get real experience and resources) and portfolio projects that would close those gaps, with
+milestones and the CV bullet each would earn. Mark every item *To do*, *In progress* or *Done*; the progress survives a
+rebuild of the plan. A chat below answers follow-ups with the plan in view. It never edits your profile: when you have
+really gained a skill, add it through the Assistant. Pick its AI in **AI settings** (task "Tutor").
+
+### Ask AI on any text
+
+Select a sentence anywhere in the app (an audit finding, a ranking gap, a posting requirement) and press **Ask AI**. A
+panel opens with the quote and a chat: ask what it means, how to fix it, or tell it to write what it asks for (*"generate a
+README that meets this"*). The AI sees the selection, the part of the page around it and your profile, never invents facts
+about you, and leaves placeholders where something is missing. Answers are Markdown with a **Copy** button; the
+conversation lives in the browser and changes nothing in the app. It uses the AI of the task "Chat assistant".
 
 ### Jobs
 
@@ -560,3 +579,16 @@ Ideas under consideration, not commitments:
 - **MCP integrations**: expose JobPilot as an MCP server and connect external services (email, calendar, job boards, document storage) through MCPs.
 - **Performance**: faster scraping, ranking and page loads, with more caching and less repeated work.
 - **Token usage**: smaller prompts, caching of intermediate results, cheaper models for triage and routing, and usage reporting per workflow.
+
+## License
+
+JobPilot is released under the [MIT License](LICENSE). The `engine/` folder keeps its own MIT license
+([engine/LICENSE](engine/LICENSE), © Mads Lorentzen).
+
+## Acknowledgements
+
+JobPilot is based on [ai-job-search](https://github.com/ai-job-search-dev/ai-job-search) by Mads Lorentzen and its
+contributors: the portal CLIs, the agent workflows (`/scrape`, `/rank`, `/apply`, `/interview`…), the dedup and ranking
+tools and the CV and cover-letter templates in `engine/` come from that project, and JobPilot's web cockpit is built on
+top of them. Thank you for open-sourcing it. See [engine/ENGINE.md](engine/ENGINE.md) for the exact upstream commit and
+what changed.

@@ -59,18 +59,23 @@ def _generic_prompt(command: str, arguments: str) -> str:
 WEB_TOOLS = ["WebSearch", "WebFetch"]
 
 
-def workspace_allowlist() -> list[str]:
-    """permissions.allow of the workspace's .claude/settings.json. Claude Code ignores a project's allowlist until the
-    folder is trusted interactively, which a headless run never is; passed as --allowedTools the same entries apply,
-    so the workflows can run the workspace's own tools (fetch_page.py, posting_guard.py...)."""
+def workspace_rules(kind: str = "allow") -> list[str]:
+    """permissions.<kind> of the workspace's .claude/settings.json. Claude Code ignores a project's permissions until the
+    folder is trusted interactively, which a headless run never is; passed as --allowedTools / --disallowedTools the same
+    entries apply, so the workflows can run the workspace's own tools (fetch_page.py, lualatex...) and its deny rules
+    (no .env reads, no uploads, no LaTeX shell escape) still hold."""
     from app.workspace import files
 
     try:
         data = json.loads((files.root() / ".claude" / "settings.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    allow = (data.get("permissions") or {}).get("allow") or []
-    return [a for a in allow if isinstance(a, str) and a.strip()]
+    rules = (data.get("permissions") or {}).get(kind) or []
+    return [a for a in rules if isinstance(a, str) and a.strip()]
+
+
+def workspace_allowlist() -> list[str]:
+    return workspace_rules("allow")
 
 
 class CliAgent:
@@ -150,6 +155,8 @@ class ClaudeCode(CliAgent):
         allowed = [*workspace_allowlist(), *(WEB_TOOLS if settings.claude_allow_web else [])]
         if allowed:
             argv += ["--allowedTools", *allowed]
+        if denied := workspace_rules("deny"):
+            argv += ["--disallowedTools", *denied]
         if resume:
             argv += ["--resume", resume]
         return argv

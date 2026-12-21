@@ -25,7 +25,9 @@
       "Bash(python tools/fetch_page.py:*)",
       "Bash(python3 tools/fetch_page.py:*)",
       "Bash(python tools/posting_guard.py:*)",
-      "Bash(python3 tools/posting_guard.py:*)"
+      "Bash(python3 tools/posting_guard.py:*)",
+      "Bash(lualatex:*)",
+      "Bash(xelatex:*)"
     ],
     "ask": [
       "Edit(.claude/settings.json)",
@@ -64,7 +66,9 @@
       "Bash(ssh:*)",
       "Bash(nc:*)",
       "Bash(ncat:*)",
-      "Bash(netcat:*)"
+      "Bash(netcat:*)",
+      "Bash(*shell-escape*)",
+      "Bash(*enable-write18*)"
     ]
   }
 }

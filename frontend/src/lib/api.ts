@@ -206,3 +206,46 @@ export function isTextOnly(url?: string | null) {
 export function fileUrl(path: string) {
   return `/api/tracker/file?path=${encodeURIComponent(path)}`;
 }
+
+// --- Tutor ---
+
+export type TutorStatus = "todo" | "doing" | "done";
+export type TutorPriority = "high" | "medium" | "low";
+
+export interface TutorSkill {
+  id: string;
+  name: string;
+  kind: "technology" | "pattern" | "practice";
+  why: string;
+  demand: string;
+  level_now: "none" | "basic" | "working";
+  priority: TutorPriority;
+  weeks: number;
+  learning_path: string[];
+  experience_ideas: string[];
+  resources: string[];
+  status: TutorStatus;
+}
+
+export interface TutorProject {
+  id: string;
+  name: string;
+  pitch: string;
+  skills: string[];
+  milestones: string[];
+  deliverables: string[];
+  difficulty: "easy" | "moderate" | "hard";
+  weeks: number;
+  cv_bullet: string;
+  priority: TutorPriority;
+  status: TutorStatus;
+}
+
+export interface TutorPlan {
+  created_at: string;
+  model: string;
+  assessment: string;
+  direction: string;
+  skills: TutorSkill[];
+  projects: TutorProject[];
+}

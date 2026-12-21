@@ -15,6 +15,7 @@ import PortalsPage from "./pages/Portals";
 import ProfilePage from "./pages/Profile";
 import ProfilesPage from "./pages/Profiles";
 import SettingsPage from "./pages/Settings";
+import TutorPage from "./pages/Tutor";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: true, retry: 1, staleTime: 5_000 } },
@@ -26,6 +27,7 @@ function Layout() {
       <Routes>
         <Route path="/" element={<DashboardPage />} />
         <Route path="/assistant" element={<AssistantPage />} />
+        <Route path="/tutor" element={<TutorPage />} />
         <Route path="/jobs" element={<JobsPage />} />
         <Route path="/search-profiles" element={<ProfilesPage />} />
         <Route path="/profile" element={<ProfilePage />} />

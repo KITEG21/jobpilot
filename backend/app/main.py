@@ -12,6 +12,7 @@ from app.core.database import init_db
 from app.core.errors import AppError
 from app.features.applications import browser
 from app.features.applications.router import router as applications_router
+from app.features.ask.router import router as ask_router
 from app.features.assistant.router import router as assistant_router
 from app.features.browser_agent.router import router as automation_router
 from app.features.candidate.router import router as candidate_router
@@ -28,6 +29,7 @@ from app.features.search_profiles.router import router as profiles_router
 from app.features.settings.router import router as settings_router
 from app.features.sources.router import router as sources_router
 from app.features.tracker.router import router as tracker_router
+from app.features.tutor.router import router as tutor_router
 from app.workspace import bundle, seen_jobs, tracker
 
 logging.basicConfig(level=logging.INFO)
@@ -59,7 +61,7 @@ async def ai_error(_: Request, exc: AIError):
     return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
 
 
-for router in (applications_router, assistant_router, automation_router, candidate_router, documents_router, interview_router, jobs_router, optimizer_router, portals_router, profile_router, ranking_router, runs_router, profiles_router, settings_router, sources_router, tracker_router):
+for router in (applications_router, ask_router, assistant_router, automation_router, candidate_router, documents_router, interview_router, jobs_router, optimizer_router, portals_router, profile_router, ranking_router, runs_router, profiles_router, settings_router, sources_router, tracker_router, tutor_router):
     app.include_router(router)
 
 

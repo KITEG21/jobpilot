@@ -17,6 +17,7 @@ TASKS = {
     "form_answers": "Form answers",
     "agent_workflows": "Framework workflows (/scrape, /apply, /interview…)",
     "assistant": "Chat assistant",
+    "tutor": "Tutor (growth plan and learning chat)",
 }
 
 # Cheap and fast first for triage; strongest first for writing; only CLI agents run workflows
@@ -26,6 +27,7 @@ DEFAULT_ROUTES = {
     "form_answers": ["claude_code", "anthropic", "gemini", "openai", "groq", "opencode_cli"],
     "agent_workflows": ["claude_code", "codex", "opencode_cli", "gemini_cli"],
     "assistant": ["claude_code", "anthropic", "gemini", "openai", "groq", "opencode_cli"],
+    "tutor": ["claude_code", "anthropic", "gemini", "openai", "groq", "opencode_cli"],
 }
 
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode, type SVGProps } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { AskAI } from "./AskAI";
 import {
   IconBot,
   IconBriefcase,
@@ -17,6 +18,7 @@ import {
   IconSidebar,
   IconSparkles,
   IconSun,
+  IconTarget,
   IconUser,
   IconX,
 } from "./icons";
@@ -30,6 +32,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { to: "/", label: "Dashboard", icon: IconDashboard },
       { to: "/assistant", label: "Assistant", icon: IconChat },
+      { to: "/tutor", label: "Tutor", icon: IconTarget },
     ],
   },
   {
@@ -369,6 +372,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           {children}
         </div>
       </main>
+      <AskAI />
     </div>
   );
 }

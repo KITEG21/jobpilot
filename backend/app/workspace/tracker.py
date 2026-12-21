@@ -9,14 +9,23 @@
 import csv
 import io
 import re
+from collections.abc import Callable
 from datetime import date
 
 from app.core.errors import AppError, NotFound
-from app.workspace import files
+from app.workspace import files, tools
 
 STATUSES = ("drafted", "applied", "interview", "offer", "hired", "rejected", "no_response", "offer_declined", "withdrawn")
 FINAL = {"hired", "rejected", "no_response", "offer_declined", "withdrawn"}
 LEGACY = {"no response": "no_response", "offer declined": "offer_declined"}
+# Sent to the employer: every status after "drafted"
+SENT = frozenset(STATUSES) - {"drafted"}
+# The Jobs list's "Application" filter: these groups, or one tracker status
+APPLICATION_GROUPS: dict[str, Callable[[str | None], bool]] = {
+    "not_applied": lambda s: s is None or s == "drafted",
+    "untracked": lambda s: s is None,
+    "sent": lambda s: s in SENT,
+}
 
 
 def canonical_status(value: str) -> str:
@@ -103,3 +112,29 @@ def append_row(values: dict) -> None:
         lines.append(out.getvalue())
         raw = path.read_bytes()
         files.write_atomic(path, ("﻿" if raw.startswith(b"\xef\xbb\xbf") else "") + newline.join(lines) + newline)
+
+
+def application_lookup() -> Callable[[dict], str | None]:
+    """The tracker status of a seen_jobs entry: the same link, or the same company + role (rank_state.tracker_pairs's
+    rule); with several rows, the last one wins."""
+    by_pair: dict[tuple[str, str], str] = {}
+    by_url: dict[str, str] = {}
+    for row in read_rows():
+        by_pair[(tools.norm(row.get("company")), tools.norm(row.get("role")))] = row["status"]
+        source = (row.get("source") or "").strip().rstrip("/")
+        if source.startswith("http"):
+            by_url[source] = row["status"]
+
+    def lookup(job: dict) -> str | None:
+        return by_url.get((job.get("url") or "").strip().rstrip("/")) or by_pair.get(
+            (tools.norm(job.get("company")), tools.norm(job.get("title"))))
+
+    return lookup
+
+
+def matches_application(status: str | None, wanted: str) -> bool:
+    if wanted in APPLICATION_GROUPS:
+        return APPLICATION_GROUPS[wanted](status)
+    if wanted not in STATUSES:
+        raise AppError(f"Invalid application filter: {wanted}", 422)
+    return status == wanted

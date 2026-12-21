@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal, get_db
+from app.core.errors import AppError
 from app.features.interview import service as interview
 from app.features.jobs import intake, pipeline
 from app.features.runs import manager
@@ -10,6 +11,23 @@ from app.features.search_profiles.service import profile_job_keys
 from app.workspace import seen_jobs, tools, tracker
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+# The Jobs list's orders; postings without the value go last in every one
+SORTS = {
+    "score": (lambda j: j.get("rank_score"), True),
+    "posted": (lambda j: j.get("posted_date"), True),
+    "added": (lambda j: j.get("first_seen"), True),
+    "deadline": (lambda j: j.get("deadline"), False),
+    "company": (lambda j: (j.get("company") or "").casefold() or None, False),
+}
+
+
+def sort_jobs(jobs: list[dict], sort: str) -> list[dict]:
+    if sort not in SORTS:
+        raise AppError(f"Invalid sort: {sort}", 422)
+    value, descending = SORTS[sort]
+    known = sorted((j for j in jobs if value(j) is not None), key=value, reverse=descending)
+    return known + [j for j in jobs if value(j) is None]
 
 
 @router.get("")
@@ -19,12 +37,23 @@ def list_jobs(
     q: str | None = None,
     min_score: int | None = None,
     profile_id: int | None = None,
+    application: str | None = None,
+    sort: str = "score",
     limit: int = 200,
     offset: int = 0,
     db: Session = Depends(get_db),
 ):
+    """`application`: the posting's row in the tracker. "not_applied" (no row, or only drafted), "untracked", "sent"
+    (any status after drafted), or one tracker status. Every item carries its tracker status as `application`.
+    `sort`: score (best first), posted / added (newest first), deadline (soonest first) or company (A-Z)."""
     keys = profile_job_keys(db, profile_id) if profile_id else None
     jobs = seen_jobs.query(status=status or None, portal=portal, text=q, min_score=min_score, keys=keys)
+    lookup = tracker.application_lookup()
+    for job in jobs:
+        job["application"] = lookup(job)
+    if application:
+        jobs = [j for j in jobs if tracker.matches_application(j["application"], application)]
+    jobs = sort_jobs(jobs, sort)
     return {"total": len(jobs), "items": jobs[offset : offset + limit]}
 
 

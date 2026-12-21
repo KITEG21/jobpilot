@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { DocumentsPanel } from "../components/DocumentsPanel";
 import { useStartApply } from "./Apply";
-import { ErrorBox, Modal, PageHeader } from "../components/ui";
+import { FilterBar, FilterPill, SearchInput, Segmented, SortPill, useStoredState } from "../components/filters";
+import { Empty, ErrorBox, Modal, PageHeader } from "../components/ui";
 import { api, type TrackerRow } from "../lib/api";
 
 const COLUMNS = [
@@ -12,6 +13,21 @@ const COLUMNS = [
   { status: "interview", label: "Interview", dot: "bg-indigo-500" },
   { status: "offer", label: "Offer", dot: "bg-emerald-500" },
 ];
+const SORTS: Record<string, { label: string; compare: (a: TrackerRow, b: TrackerRow) => number }> = {
+  newest: { label: "Newest first", compare: (a, b) => b.date.localeCompare(a.date) || b.id - a.id },
+  oldest: { label: "Oldest first", compare: (a, b) => a.date.localeCompare(b.date) || a.id - b.id },
+  fit: { label: "Best fit", compare: (a, b) => (Number(b.fit_rating) || -1) - (Number(a.fit_rating) || -1) },
+  deadline: { label: "Closing soonest", compare: (a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999") },
+  company: { label: "Company A–Z", compare: (a, b) => a.company.localeCompare(b.company) },
+};
+const VIEWS = [
+  { value: "active", label: "Active" },
+  { value: "closed", label: "Closed" },
+  { value: "all", label: "All" },
+];
+const DEFAULT_FILTERS = { q: "", view: "active", channel: "", sort: "newest" };
+type Filters = typeof DEFAULT_FILTERS;
+
 const CLOSED_LABEL: Record<string, string> = {
   hired: "Hired", rejected: "Rejected", no_response: "No response", offer_declined: "Offer declined", withdrawn: "Withdrawn",
 };
@@ -22,21 +38,53 @@ export default function PipelinePage() {
     queryFn: () => api.get<{ statuses: string[]; final: string[]; rows: TrackerRow[] }>("/tracker"),
   });
   const [open, setOpen] = useState<TrackerRow | null>(null);
-  const [showClosed, setShowClosed] = useState(false);
-  const rows = tracker.data?.rows ?? [];
+  const [f, setF] = useStoredState<Filters>("jobpilot.pipeline.filters", DEFAULT_FILTERS);
+  const setFilter = (patch: Partial<Filters>) => setF({ ...f, ...patch });
+  const all = tracker.data?.rows ?? [];
+  const words = f.q.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const rows = all
+    .filter((r) => !f.channel || r.channel === f.channel)
+    .filter((r) => words.every((w) => `${r.company} ${r.role} ${r.sector} ${r.notes}`.toLocaleLowerCase().includes(w)))
+    .sort((SORTS[f.sort] ?? SORTS.newest).compare);
   const closed = rows.filter((r) => r.is_final);
+  const active = rows.filter((r) => !r.is_final);
+  const channels = [...new Set(all.map((r) => r.channel).filter(Boolean))].sort();
+  const filtered = f.q !== "" || f.channel !== "";
+  const showBoard = f.view !== "closed";
+  const showClosed = f.view !== "active";
 
   return (
     <div>
       <PageHeader
         title="Pipeline"
         subtitle="Your applications in job_search_tracker.csv. Changes follow /outcome's rules: only status, notes and date are touched."
-        actions={<button className="btn-ghost" onClick={() => setShowClosed(!showClosed)}>{showClosed ? "Hide" : "Show"} closed ({closed.length})</button>}
+      />
+      <FilterBar
+        main={
+          <>
+            <SearchInput className="w-full sm:w-auto sm:flex-1" value={f.q} placeholder="Search company, role, sector or notes" onChange={(q) => setFilter({ q })} />
+            <Segmented
+              label="Applications"
+              value={f.view}
+              options={VIEWS.map((v) => ({ ...v, count: v.value === "active" ? active.length : v.value === "closed" ? closed.length : rows.length }))}
+              onChange={(view) => setFilter({ view })}
+            />
+            <SortPill value={f.sort} options={Object.entries(SORTS).map(([value, o]) => ({ value, label: o.label }))} onChange={(sort) => setFilter({ sort })} />
+          </>
+        }
+        pills={channels.length > 1 && (
+          <FilterPill label="Channel" value={f.channel} options={[{ value: "", label: "All" }, ...channels.map((c) => ({ value: c, label: c }))]}
+            onChange={(channel) => setFilter({ channel })} />
+        )}
+        count={`${f.view === "active" ? active.length : f.view === "closed" ? closed.length : rows.length} of ${all.length}`}
+        canClear={filtered}
+        onClear={() => setFilter({ q: "", channel: "" })}
       />
       <ErrorBox error={tracker.error} />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {tracker.isSuccess && filtered && !rows.length && <Empty>No applications match these filters.</Empty>}
+      {showBoard && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {COLUMNS.map((c) => {
-          const items = rows.filter((r) => r.status === c.status).reverse();
+          const items = rows.filter((r) => r.status === c.status);
           return (
             <div key={c.status} className="rounded-2xl border border-slate-200/70 bg-slate-100/60 p-3 dark:border-slate-800/70 dark:bg-slate-900/40">
               <h2 className="mb-3 flex items-center justify-between px-1 text-sm font-semibold">
@@ -50,12 +98,12 @@ export default function PipelinePage() {
             </div>
           );
         })}
-      </div>
-      {showClosed && (
-        <div className="card mt-6 overflow-x-auto !p-0">
+      </div>}
+      {showClosed && !!closed.length && (
+        <div className={`card overflow-x-auto !p-0 ${showBoard ? "mt-6" : ""}`}>
           <table className="w-full text-sm">
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {[...closed].reverse().map((r) => (
+              {closed.map((r) => (
                 <tr key={r.id} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => setOpen(r)}>
                   <td className="px-4 py-3 font-medium">{r.company}</td>
                   <td className="px-4 py-3">{r.role}</td>

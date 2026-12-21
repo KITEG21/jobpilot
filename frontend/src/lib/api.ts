@@ -40,6 +40,11 @@ export interface Job {
   location?: string | null;
   posted_date?: string | null;
   deadline?: string | null;
+  salary?: string | null;
+  remote?: "remote" | "hybrid" | "onsite" | null;
+  employment_type?: string | null;
+  /** Its row in the tracker (job_search_tracker.csv): drafted, applied, interview…; null when it has none */
+  application?: string | null;
   first_seen?: string;
   fit?: "high" | "medium" | "low";
   status: string;

@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useStartApply } from "./Apply";
 import { AddJobModal, type AddMode, type NextStep } from "../components/AddJob";
 import { DocumentsPanel } from "../components/DocumentsPanel";
+import { FilterBar, FilterPill, SearchInput, Segmented, SortPill, useStoredState } from "../components/filters";
 import { RunLog } from "../components/RunLog";
 import { Empty, ErrorBox, Gate, Modal, PageHeader, ScoreBadge } from "../components/ui";
 import { api, isTextOnly, startWorkflow, type Job, type SearchProfile } from "../lib/api";
@@ -61,9 +62,50 @@ const STATUS_OPTIONS = [
   { value: "skipped", label: "Discarded" },
 ];
 
+/** Where the posting stands in the tracker: the quick views, then each tracker status. */
+const APPLICATION_VIEWS = [
+  { value: "not_applied", label: "Not applied" },
+  { value: "sent", label: "Applied" },
+  { value: "", label: "All" },
+];
+const APPLICATION_OPTIONS = [
+  { value: "not_applied", label: "Not applied yet" },
+  { value: "untracked", label: "Not started" },
+  { value: "sent", label: "Applied (any outcome)" },
+  { value: "", label: "Any" },
+  ...[
+    ["drafted", "Drafted, not sent"], ["applied", "Applied, waiting"], ["interview", "Interview"], ["offer", "Offer"],
+    ["hired", "Hired"], ["rejected", "Rejected"], ["no_response", "No response"], ["offer_declined", "Offer declined"],
+    ["withdrawn", "Withdrawn"],
+  ].map(([value, label]) => ({ value, label, group: "By tracker status" })),
+];
+const SORT_OPTIONS = [
+  { value: "score", label: "Best match" },
+  { value: "posted", label: "Newest posted" },
+  { value: "added", label: "Recently added" },
+  { value: "deadline", label: "Closing soonest" },
+  { value: "company", label: "Company A–Z" },
+];
+const SCORE_OPTIONS = [
+  { value: "", label: "Any" }, { value: "50", label: "50+" }, { value: "65", label: "65+" }, { value: "75", label: "75+" }, { value: "85", label: "85+" },
+];
+const DEFAULT_FILTERS = { application: "not_applied", status: "new,ranked", profileId: "", portal: "", q: "", minScore: "", sort: "score" };
+type Filters = typeof DEFAULT_FILTERS;
+
+const APPLICATION_BADGE: Record<string, { label: string; style: string }> = {
+  drafted: { label: "Drafted", style: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  applied: { label: "Applied", style: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300" },
+  interview: { label: "Interview", style: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300" },
+  offer: { label: "Offer", style: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" },
+  hired: { label: "Hired", style: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" },
+  rejected: { label: "Rejected", style: "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300" },
+  no_response: { label: "No response", style: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300" },
+  offer_declined: { label: "Offer declined", style: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  withdrawn: { label: "Withdrawn", style: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+};
+
 export default function JobsPage() {
   const qc = useQueryClient();
-  const [status, setStatus] = useState("new,ranked");
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const startAssisted = useStartApply();
@@ -71,26 +113,49 @@ export default function JobsPage() {
   const [adding, setAdding] = useState<{ mode: AddMode; url: string } | null>(
     searchParams.get("url") != null ? { mode: "link", url: searchParams.get("url") ?? "" } : null,
   );
-  const [profileId, setProfileId] = useState(searchParams.get("profile") ?? "");
-  const [portal, setPortal] = useState("");
-  const [q, setQ] = useState("");
-  const [minScore, setMinScore] = useState("");
+  // Remembered between visits; a link with ?profile= or ?application= still wins
+  const [stored, setStored] = useStoredState<Filters>("jobpilot.jobs.filters", DEFAULT_FILTERS);
+  const f: Filters = {
+    ...stored,
+    ...(searchParams.get("profile") != null && { profileId: searchParams.get("profile")! }),
+    ...(searchParams.get("application") != null && { application: searchParams.get("application")! }),
+  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<string | null>(null);
   const [runId, setRunId] = useState<{ id: number; title: string } | null>(null);
   const [page, setPage] = useState(0);
   const PAGE = 50;
+  const setFilter = (patch: Partial<Filters>) => {
+    setStored({ ...f, ...patch });
+    setPage(0);
+    if (searchParams.get("profile") != null || searchParams.get("application") != null) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("profile");
+      next.delete("application");
+      setSearchParams(next, { replace: true });
+    }
+  };
+  const filtered = (Object.keys(DEFAULT_FILTERS) as (keyof Filters)[]).some((k) => k !== "sort" && f[k] !== DEFAULT_FILTERS[k]);
 
   const params = new URLSearchParams();
-  status.split(",").forEach((s) => params.append("status", s));
-  if (profileId) params.set("profile_id", profileId);
-  if (portal) params.set("portal", portal);
-  if (q) params.set("q", q);
-  if (minScore) params.set("min_score", minScore);
+  f.status.split(",").forEach((s) => params.append("status", s));
+  if (f.profileId) params.set("profile_id", f.profileId);
+  if (f.application) params.set("application", f.application);
+  if (f.portal) params.set("portal", f.portal);
+  if (f.q) params.set("q", f.q);
+  if (f.minScore) params.set("min_score", f.minScore);
+  params.set("sort", f.sort);
   params.set("limit", String(PAGE));
   params.set("offset", String(page * PAGE));
 
-  const jobs = useQuery({ queryKey: ["jobs", params.toString()], queryFn: () => api.get<{ total: number; items: Job[] }>(`/jobs?${params}`) });
+  const jobs = useQuery({
+    queryKey: ["jobs", params.toString()],
+    queryFn: () => api.get<{ total: number; items: Job[] }>(`/jobs?${params}`),
+    // Keep the rows on screen while the next filter loads: no flash of an empty table
+    placeholderData: (previous) => previous,
+  });
+  const items = jobs.data?.items ?? [];
+  const total = jobs.data?.total ?? 0;
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: () => api.get<SearchProfile[]>("/search-profiles") });
   const stats = useQuery({ queryKey: ["jobstats"], queryFn: () => api.get<{ open_by_portal: Record<string, number> }>("/jobs/stats") });
 
@@ -137,8 +202,6 @@ export default function JobsPage() {
       return next;
     });
 
-  const items = jobs.data?.items ?? [];
-  const total = jobs.data?.total ?? 0;
 
   return (
     <div>
@@ -158,36 +221,33 @@ export default function JobsPage() {
         }
       />
 
-      <div className="card mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div>
-          <label className="label">Status</label>
-          <select className="input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
-            {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label">Search profile</label>
-          <select className="input" value={profileId} onChange={(e) => { setProfileId(e.target.value); setPage(0); }}>
-            <option value="">All</option>
-            {profiles.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label">Portal</label>
-          <select className="input" value={portal} onChange={(e) => { setPortal(e.target.value); setPage(0); }}>
-            <option value="">All</option>
-            {Object.keys(stats.data?.open_by_portal ?? {}).sort().map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </div>
-        <div>
-          <label className="label">Search</label>
-          <input className="input" value={q} placeholder="title, company, location" onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-        </div>
-        <div>
-          <label className="label">Minimum score</label>
-          <input className="input" type="number" min={0} max={100} value={minScore} onChange={(e) => { setMinScore(e.target.value); setPage(0); }} />
-        </div>
-      </div>
+      <FilterBar
+        main={
+          <>
+            <SearchInput className="w-full sm:w-auto sm:flex-1" value={f.q} placeholder="Search title, company or location" onChange={(q) => setFilter({ q })} />
+            <Segmented label="Application" value={f.application} options={APPLICATION_VIEWS} onChange={(application) => setFilter({ application })} />
+            <SortPill value={f.sort} options={SORT_OPTIONS} onChange={(sort) => setFilter({ sort })} />
+          </>
+        }
+        pills={
+          <>
+            <FilterPill label="Tracker" value={f.application} defaultValue={DEFAULT_FILTERS.application} options={APPLICATION_OPTIONS}
+              onChange={(application) => setFilter({ application })} />
+            <FilterPill label="Posting" value={f.status} defaultValue={DEFAULT_FILTERS.status} options={STATUS_OPTIONS}
+              onChange={(status) => setFilter({ status })} />
+            <FilterPill label="Profile" value={f.profileId}
+              options={[{ value: "", label: "All" }, ...(profiles.data ?? []).map((p) => ({ value: String(p.id), label: p.name }))]}
+              onChange={(profileId) => setFilter({ profileId })} />
+            <FilterPill label="Portal" value={f.portal}
+              options={[{ value: "", label: "All" }, ...Object.keys(stats.data?.open_by_portal ?? {}).sort().map((p) => ({ value: p, label: p }))]}
+              onChange={(portal) => setFilter({ portal })} />
+            <FilterPill label="Score" value={f.minScore} options={SCORE_OPTIONS} onChange={(minScore) => setFilter({ minScore })} />
+          </>
+        }
+        count={jobs.isSuccess ? `${total} job${total === 1 ? "" : "s"}` : "…"}
+        canClear={filtered}
+        onClear={() => setFilter({ ...DEFAULT_FILTERS, sort: f.sort })}
+      />
 
       <ErrorBox error={jobs.error || triage.error || skip.error} />
 
@@ -202,7 +262,7 @@ export default function JobsPage() {
       )}
 
       {jobs.isSuccess && !items.length ? (
-        <Empty>No jobs match these filters. Run a search profile in "Search profiles".</Empty>
+        <Empty>No jobs match these filters.{filtered ? " Try “Clear filters”." : ""} Run a search profile in "Search profiles" for more.</Empty>
       ) : (
         <div className="card overflow-x-auto !p-0">
           <table className="w-full text-sm">
@@ -233,6 +293,11 @@ export default function JobsPage() {
                       <Gate label="Location" value={j.location_verdict} />
                       <Gate label="Language" value={j.language_gate} />
                       {j.guard && j.guard !== "clean" && <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">⚠ guard</span>}
+                      {j.application && APPLICATION_BADGE[j.application] && (
+                        <span className={`badge ${APPLICATION_BADGE[j.application].style}`} title="Its status in the tracker">
+                          {APPLICATION_BADGE[j.application].label}
+                        </span>
+                      )}
                     </div>
                   </td>
                   <td className="px-4 py-3"><ScoreBadge score={j.rank_score} verdict={j.rank_verdict} /></td>
@@ -331,6 +396,9 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
             <Field k="Portal" v={j.portal} />
             <Field k="Posted" v={j.posted_date} />
             <Field k="Closes" v={j.deadline} />
+            {j.salary && <Field k="Salary" v={j.salary} />}
+            {j.remote && <Field k="Work mode" v={WORK_MODE[j.remote]} />}
+            {j.employment_type && <Field k="Type" v={j.employment_type} />}
           </dl>
           {j.language_note && <p className="text-amber-700 dark:text-amber-400">{j.language_note}</p>}
           {j.guard && j.guard !== "clean" && <p className="text-amber-700 dark:text-amber-400">⚠ posting_guard: {j.guard}</p>}
@@ -415,6 +483,8 @@ function JobDetail({ jobKey, onClose }: { jobKey: string; onClose: () => void })
     </Modal>
   );
 }
+
+const WORK_MODE = { remote: "Remote", hybrid: "Hybrid", onsite: "On-site" } as const;
 
 function Field({ k, v }: { k: string; v?: string | null }) {
   return (

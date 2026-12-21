@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { SearchInput } from "../components/filters";
 import { RunLog } from "../components/RunLog";
 import { Empty, ErrorBox, PageHeader } from "../components/ui";
 import { api, fileUrl, isTextOnly, type Job } from "../lib/api";
@@ -126,7 +127,7 @@ function StartApplication({ open, onStarted }: { open: boolean; onStarted: (sess
       </summary>
       <div className="mt-4 grid gap-5 lg:grid-cols-2">
         <div className="space-y-2">
-          <input className="input" value={q} placeholder="Search your open jobs: title, company…" onChange={(e) => setQ(e.target.value)} />
+          <SearchInput value={q} placeholder="Search your open jobs: title, company…" onChange={setQ} />
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200/80 dark:divide-slate-800 dark:border-slate-800">
             {jobs.data?.items.map((j) => (
               <li key={j.key} className="flex items-center gap-3 px-3 py-2 text-sm">

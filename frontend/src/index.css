@@ -44,6 +44,22 @@
     from { opacity: 0; }
     to { opacity: 1; }
   }
+
+  /* Run activity: a spinning gradient ring, a breathing core and a light sweep over the current step's label. */
+  --animate-orbit: orbit 1.1s linear infinite;
+  --animate-breathe: breathe 1.6s ease-in-out infinite;
+  --animate-shimmer: shimmer 2.2s linear infinite;
+  @keyframes orbit {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes breathe {
+    0%, 100% { transform: scale(0.7); opacity: 0.6; }
+    50% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
 }
 
 @layer base {
@@ -162,4 +178,17 @@
 }
 @utility section-title {
   @apply mb-3 flex items-center gap-2 text-[0.95rem] font-semibold tracking-tight;
+}
+
+/* The current step of a run: a soft light sweeping across its label. */
+@utility text-shimmer {
+  background-image: linear-gradient(90deg, var(--color-slate-700) 35%, var(--color-indigo-500) 50%, var(--color-slate-700) 65%);
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: var(--animate-shimmer);
+  &:where(.dark, .dark *) {
+    background-image: linear-gradient(90deg, var(--color-slate-200) 35%, var(--color-indigo-300) 50%, var(--color-slate-200) 65%);
+  }
 }

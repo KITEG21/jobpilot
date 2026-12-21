@@ -7,6 +7,7 @@ import pytest
 
 from app.core.errors import AppError
 from app.features.assistant import service
+from app.features.assistant.profile_edits import ProfileEdit
 from app.features.assistant.service import Action, AssistantReply
 from app.features.jobs import pipeline
 from app.workspace import seen_jobs, tracker
@@ -98,3 +99,48 @@ def test_chat_runs_the_actions_the_model_chose_and_keeps_the_history(workspace, 
     assert "user: discard the ML one" in seen_prompts[1]
     service.clear()
     assert service.state()["messages"] == []
+
+
+# --- profile edits ---
+
+
+def _profile():
+    from app.features.candidate import service as candidate
+    from app.features.candidate.schemas import Competency, Experience, Profile
+
+    candidate.save(Profile(
+        competencies=[Competency(category="Backend", items="C#, SQL")],
+        experience=[Experience(title="Senior Dev", company="Acme Corp", start="2023", bullets=["Cut costs 30%"]),
+                    Experience(title="Dev", company="Beta", start="2020", end="2023")],
+    ))
+    return candidate
+
+
+def test_edit_profile_merges_skills_without_duplicates_and_keeps_a_backup(workspace):
+    candidate = _profile()
+    edits = [ProfileEdit(kind="add_skills", category="backend", skills=["sql", "Redis", "Kafka"]),
+             ProfileEdit(kind="add_skills", category="Cloud", skills=["Azure"]),
+             ProfileEdit(kind="add_bullet", company="acme", text="Cut cloud costs 30% with Redis caching", first=True),
+             ProfileEdit(kind="add_bullet", company="Nowhere", text="x")]
+    out = service.execute(None, Action(type="edit_profile", edits=edits))
+    assert out["ok"] and "skipped" in out["label"]
+    p = candidate.load()
+    assert [(c.category, c.items) for c in p.competencies] == [("Backend", "C#, SQL, Redis, Kafka"), ("Cloud", "Azure")]
+    assert p.experience[0].bullets[0] == "Cut cloud costs 30% with Redis caching"
+    assert candidate.status()["dirty"]  # saved, not applied to the engine yet
+    assert any((candidate._dir() / ".versions").iterdir())
+
+
+def test_edit_profile_rejects_what_it_cannot_place(workspace):
+    candidate = _profile()
+    bad = [ProfileEdit(kind="add_bullet", company="Nowhere", text="x"), ProfileEdit(kind="add_skills", category="Backend", skills=[]),
+           ProfileEdit(kind="set_competency", category="Backend", skills=["C#"])]  # would drop SQL
+    out = service.execute(None, Action(type="edit_profile", edits=bad))
+    assert out["ok"] is False
+    assert candidate.load().competencies[0].items == "C#, SQL"
+    assert service.execute(None, Action(type="edit_profile"))["ok"] is False
+
+
+def test_edit_profile_needs_a_profile(workspace):
+    out = service.execute(None, Action(type="edit_profile", edits=[ProfileEdit(kind="set_summary", text="x")]))
+    assert out["ok"] is False and "no profile" in out["label"]

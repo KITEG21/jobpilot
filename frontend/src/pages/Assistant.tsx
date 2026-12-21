@@ -31,6 +31,7 @@ const STARTERS = [
   "Rank my new jobs with AI",
   "What closes this week?",
   "Run all my search profiles",
+  "I have Docker and Kubernetes skills from my time at Acme: add them to my profile",
 ];
 
 /** Chat with the assistant: it reads your jobs and tracker, and runs what you ask (discard, rank, prepare, change status…). */
@@ -62,7 +63,7 @@ export default function AssistantPage() {
     <div>
       <PageHeader
         title="Assistant"
-        subtitle="Say what you want done with your search and it does it: it sees your open jobs, tracker and search profiles. It never submits an application."
+        subtitle="Say what you want done with your search and it does it: it sees your open jobs, tracker, search profiles and profile, and can add skills and achievements to your profile. It never submits an application."
         actions={<button className="btn-ghost" disabled={busy || clear.isPending || !st?.messages.length} onClick={() => clear.mutate()}>Clear chat</button>}
       />
       <ErrorBox error={chat.error} />

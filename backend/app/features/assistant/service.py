@@ -2,8 +2,9 @@
 Acme", "pasa la oferta de Beta a entrevista") and JobPilot does it.
 
 Each message becomes a reply plus a list of actions chosen by the AI; the code validates every action against the real
-data (job keys, tracker rows, statuses) and runs only the ones in ACTIONS. Nothing here submits an application or edits
-the profile: applying only opens the form for review, exactly like the Apply page.
+data (job keys, tracker rows, statuses) and runs only the ones in ACTIONS. Nothing here submits an application: applying only
+opens the form for review, exactly like the Apply page. Profile edits are small structured changes (profile_edits.py)
+saved to profile.json with a backup; regenerating the CV and engine files stays a separate, explicit action.
 """
 
 import json
@@ -18,6 +19,9 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError
 from app.features.applications import service as applications
+from app.features.assistant import profile_edits
+from app.features.assistant.profile_edits import ProfileEdit
+from app.features.candidate import service as candidate
 from app.features.interview import service as interview
 from app.features.jobs import intake, pipeline
 from app.features.ranking import service as ranking
@@ -35,7 +39,7 @@ PAGES = {
 }
 
 ActionType = Literal["set_job_status", "set_stage", "start_apply", "prepare_interview", "rank_jobs", "run_search_profile",
-                     "add_job_by_link", "open_page"]
+                     "add_job_by_link", "open_page", "edit_profile", "apply_profile"]
 
 
 class Action(BaseModel):
@@ -47,7 +51,9 @@ class Action(BaseModel):
         "rank_jobs: score the postings in job_keys with AI. "
         "run_search_profile: run the saved search profile_id now. "
         "add_job_by_link: add the posting at url. "
-        "open_page: take the candidate to a page of the app."))
+        "open_page: take the candidate to a page of the app. "
+        "edit_profile: change the candidate's profile with `edits` (new skills, a bullet, a project, a certification...). "
+        "apply_profile: regenerate the CV and engine files from the saved profile."))
     job_key: str | None = Field(None, description="A key copied exactly from the jobs list; for single-job actions")
     job_keys: list[str] | None = Field(None, description="Keys copied exactly from the jobs list; for set_job_status and rank_jobs")
     status: str | None = Field(None, description=(
@@ -57,6 +63,7 @@ class Action(BaseModel):
     profile_id: int | None = Field(None, description="run_search_profile: id from the search profiles list")
     url: str | None = Field(None, description="add_job_by_link: the full posting URL")
     page: str | None = Field(None, description="open_page: " + " | ".join(PAGES))
+    edits: list[ProfileEdit] | None = Field(None, description="edit_profile: the changes, in order")
 
 
 class AssistantReply(BaseModel):
@@ -74,8 +81,15 @@ Rules:
   listed can only be added with add_job_by_link (needs its URL).
 - Act when the request is clear. When it is ambiguous (several postings match, no status named), ask in `reply` and
   return no actions. Never act on a posting the candidate did not clearly refer to.
-- You cannot submit an application: start_apply only opens the form so the candidate reviews it. You cannot edit the
-  profile or the CV: point to 'My profile' for that.
+- You cannot submit an application: start_apply only opens the form so the candidate reviews it.
+- PROFILE: when the candidate tells you something about themselves ("I have these skills X from company Y", "I got
+  certified in Z", "at Acme I cut costs by 30%"), record it with edit_profile. Only what they stated: never invent a
+  skill, metric, tool or date, and never fill gaps yourself. Keep the profile optimized: put skills in the existing
+  category that fits (a new one only when none does), use the standard name of each technology, do not repeat what the
+  profile already has, write bullets as achievements (verb + what + stated result), and add the evidence to the right
+  role when the candidate said where they used the skills. If the role they mention is not in the profile, or the
+  request is vague, ask. After editing, say what changed and that the CV is regenerated with apply_profile (or 'My
+  profile → Apply'); run apply_profile only when the candidate asks. You cannot edit the CV's design: point to 'My profile'.
 - Moving to 'interview', 'offer' or a closed status is the candidate's decision: do it only when they say so.
 - Do not repeat an action the conversation shows already done. For questions about the data (what is best ranked, what
   closes soon) answer from the lists, with no actions.
@@ -113,6 +127,8 @@ def _context(db: Session) -> str:
     lines += [f"{r['id']} | {r['company']} | {r['role']} | {r['status']}" for r in tracker.read_rows() if not r["is_final"]][-30:]
     lines.append("\nSEARCH PROFILES (id | name):")
     lines += [f"{p.id} | {p.name}" for p in db.query(SearchProfile).filter(SearchProfile.active.is_(True))]
+    profile = candidate.load()
+    lines.append("\nCANDIDATE PROFILE:\n" + (profile_edits.view(profile) if profile else "(none yet: edit_profile is not possible)"))
     return "\n".join(lines)
 
 
@@ -205,10 +221,30 @@ def _open_page(db: Session, a: Action) -> dict:
     return {"label": f"Open {a.page}", "link": PAGES[a.page]}
 
 
+def _edit_profile(db: Session, a: Action) -> dict:
+    if not a.edits:
+        raise AppError("There was no profile change to make", 422)
+    result = profile_edits.apply(a.edits[:12])
+    if not result["done"]:
+        raise AppError("; ".join(result["failed"]) or "Nothing changed in the profile", 422)
+    label = "Profile updated: " + "; ".join(result["done"])
+    return {"label": label + (f" (skipped: {'; '.join(result['failed'])})" if result["failed"] else ""), "link": "/profile"}
+
+
+def _apply_profile(db: Session, a: Action) -> dict:
+    status = candidate.status()
+    if not status["exists"]:
+        raise AppError("There is no profile yet", 422)
+    if status["drift"]:
+        raise AppError("The engine files changed since JobPilot last wrote them: review them in 'My profile' before applying", 422)
+    return {"label": "Applying the profile to the engine and recompiling the CV",
+            "run_id": manager.start_task("profile", "Apply profile (chat)", candidate.apply), "link": "/profile"}
+
+
 ACTIONS = {
     "set_job_status": _set_job_status, "set_stage": _set_stage, "start_apply": _start_apply,
     "prepare_interview": _prepare_interview, "rank_jobs": _rank_jobs, "run_search_profile": _run_search_profile,
-    "add_job_by_link": _add_job_by_link, "open_page": _open_page,
+    "add_job_by_link": _add_job_by_link, "open_page": _open_page, "edit_profile": _edit_profile, "apply_profile": _apply_profile,
 }
 
 

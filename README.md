@@ -302,6 +302,15 @@ Jobs → **+ Add** → "Add by link" (or `/jobs?url=<link>`, handy as a bookmark
 4. Then the flow you chose: open the posting, analyze the fit and tailor the CV (My profile → Vacancies, started
    automatically), prepare the application with `/apply`, or start assisted applying.
 
+### Suggested search profiles
+
+Search profiles → **Suggest with AI** plans the search from your profile and from how your searches performed: the
+saved profiles with what they found and how it ranked, the titles that ranked high or low, the applications that
+reached an interview, and the installed portals and sources. It proposes new profiles (queries in each language of the
+market, title keywords for a strong match, titles to skip, location, portals) and tweaks to the existing ones, each with
+the evidence behind it. Nothing changes until you click **Add profile** (or **Review first**) or **Apply**; the plan is
+kept in `backend/data/search_profile_suggestions.json`. It uses the `profile_audit` AI route.
+
 ### How a saved search runs (no tokens)
 
 1. For each portal and query, it calls `bun run .agents/skills/<portal>/cli/src/cli.ts search … --format json`.

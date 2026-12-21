@@ -106,6 +106,36 @@ export interface SearchProfile {
   open_count: number;
 }
 
+export type SearchProfileDraft = Omit<SearchProfile, "id" | "last_run_at" | "job_count" | "open_count">;
+
+/** A search profile the AI proposes, ready to create (`added` once a profile with its name exists) */
+export interface ProfileSuggestion {
+  why: string;
+  priority: "high" | "medium" | "low";
+  profile: SearchProfileDraft;
+  added: boolean;
+}
+
+/** A change the AI proposes to an existing search profile */
+export interface ProfileTweak {
+  profile_id: number;
+  profile: string;
+  reason: string;
+  add_queries: string[];
+  remove_queries: string[];
+  add_title_keywords: string[];
+  add_exclude_keywords: string[];
+  applied: boolean;
+}
+
+export interface SearchSuggestions {
+  created_at: string;
+  model: string;
+  assessment: string;
+  profiles: ProfileSuggestion[];
+  tweaks: ProfileTweak[];
+}
+
 export interface Portal {
   id: string;
   name: string;

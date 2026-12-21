@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { RunLog } from "../components/RunLog";
+import { IconSparkles } from "../components/icons";
 import { Empty, ErrorBox, ListInput, Modal, PageHeader } from "../components/ui";
-import { api, type CustomSource, type Portal, type SearchProfile } from "../lib/api";
+import { api, type CustomSource, type Portal, type SearchProfile, type SearchProfileDraft } from "../lib/api";
+import { Suggestions } from "./profiles/Suggestions";
 
-type Draft = Omit<SearchProfile, "id" | "last_run_at" | "job_count" | "open_count">;
+type Draft = SearchProfileDraft;
 
 const EMPTY: Draft = {
   name: "",
@@ -31,6 +33,8 @@ export default function ProfilesPage() {
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: () => api.get<SearchProfile[]>("/search-profiles") });
   const [editing, setEditing] = useState<{ id?: number; draft: Draft } | null>(null);
   const [runs, setRuns] = useState<Record<number, number>>({});
+  const [suggestRun, setSuggestRun] = useState<number | null>(null);
+  const suggest = useMutation({ mutationFn: () => api.post<{ id: number }>("/search-profiles/suggest"), onSuccess: (r) => setSuggestRun(r.id) });
 
   const run = useMutation({
     mutationFn: (id: number) => api.post<{ id: number }>(`/search-profiles/${id}/run`),
@@ -50,10 +54,21 @@ export default function ProfilesPage() {
       <PageHeader
         title="Search profiles"
         subtitle="Saved searches per goal. They run with the workspace's portal CLIs and can be scheduled. They are mirrored in search-queries.md."
-        actions={<button className="btn-primary" onClick={() => setEditing({ draft: { ...EMPTY } })}>New profile</button>}
+        actions={
+          <>
+            <button className="btn-ghost" disabled={!!suggestRun || suggest.isPending} onClick={() => suggest.mutate()}
+              title="Proposes search profiles from your profile and from how your searches performed">
+              <IconSparkles /> Suggest with AI
+            </button>
+            <button className="btn-primary" onClick={() => setEditing({ draft: { ...EMPTY } })}>New profile</button>
+          </>
+        }
       />
-      <ErrorBox error={profiles.error || run.error || remove.error || recheck.error} />
-      {profiles.isSuccess && !profiles.data.length && <Empty>Create your first profile, for example "Backend .NET".</Empty>}
+      <ErrorBox error={profiles.error || run.error || remove.error || suggest.error || recheck.error} />
+      <Suggestions runId={suggestRun} onRun={setSuggestRun} onReview={(draft) => setEditing({ draft: { ...EMPTY, ...draft } })} />
+      {profiles.isSuccess && !profiles.data.length && !suggestRun && (
+        <Empty>Create your first profile, for example "Backend .NET", or let "Suggest with AI" propose them from your profile.</Empty>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         {profiles.data?.map((p) => (
           <div key={p.id} className="card space-y-3">
@@ -116,6 +131,7 @@ function ProfileForm({ initial, id, onClose }: { initial: Draft; id?: number; on
     mutationFn: () => (id ? api.put(`/search-profiles/${id}`, d) : api.post("/search-profiles", d)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["profiles"] });
+      qc.invalidateQueries({ queryKey: ["profile-suggestions"] });
       onClose();
     },
   });

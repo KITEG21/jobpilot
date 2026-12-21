@@ -6,7 +6,7 @@ from app.core import scheduler
 from app.core.database import get_db
 from app.core.errors import AppError, NotFound
 from app.features.runs import manager
-from app.features.search_profiles import service
+from app.features.search_profiles import service, suggest
 from app.features.search_profiles.models import ProfileJob, SearchProfile
 from app.features.search_profiles.schemas import SearchProfileIn, SearchProfileOut
 from app.workspace import seen_jobs
@@ -59,6 +59,24 @@ def location_preview(q: str = ""):
 
     areas = location.profile_areas(q)
     return {"areas": sorted(location.label(a) for a in areas), "recognised": bool(areas) or not q.strip()}
+
+
+@router.post("/suggest")
+def suggest_profiles():
+    """Plan new search profiles (and tweaks to the existing ones) from the candidate's profile and the results so far."""
+    return {"id": manager.start_task("suggest_profiles", "Suggest search profiles", suggest.suggest)}
+
+
+@router.get("/suggestions")
+def suggestions(db: Session = Depends(get_db)):
+    return suggest.load(db)
+
+
+@router.post("/suggestions/tweaks/{index}/apply", response_model=SearchProfileOut)
+def apply_suggested_tweak(index: int, db: Session = Depends(get_db)):
+    profile = suggest.apply_tweak(db, index)
+    _after_change(db)
+    return _out(db, profile)
 
 
 @router.get("/{profile_id}", response_model=SearchProfileOut)

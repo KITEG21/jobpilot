@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     # (Windows reserves port ranges that fail to bind)
     browser_cdp_port: int = 0
     browser_agent_mcp: str = "@playwright/mcp@0.0.87"
+    # Adding a posting by link: render pages drawn by JavaScript (or behind a bot check) in a headless browser on the
+    # same browser_channel, when neither the ATS API nor the plain HTML has the posting
+    intake_render: bool = True
 
     # --- CLI agents (run inside the workspace) ---
     claude_cli: str = "claude"

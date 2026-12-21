@@ -278,8 +278,15 @@ There are two kinds of AI work:
 
 Jobs → **+ Add** → "Add by link" (or `/jobs?url=<link>`, handy as a bookmarklet) or "Add by text":
 
-1. Title, company, location, publication date and deadline come from the page's schema.org `JobPosting`, which most
-   job sites and every major ATS publish; else from the page title; else the cheap `rank_triage` model reads the posting.
+1. The posting is read in order: the ATS's public API for that posting (Greenhouse, Lever, Ashby, Workable,
+   SmartRecruiters and Workday, so JavaScript-only Workday pages read too); else the page's schema.org `JobPosting`
+   (most job sites publish one) and its main text without menus and footers; else the portal CLI's `detail`; else a
+   headless render on your `BROWSER_CHANNEL` browser for pages drawn by JavaScript or behind a bot check
+   (`INTAKE_RENDER=false` turns it off); else `tools/fetch_page.py`. robots.txt is honored. The cheap `rank_triage`
+   model then fills whatever is still missing from the text. Besides title, company, location, publication date and
+   deadline, it keeps the salary, work mode (remote, hybrid, on-site) and contract type when the posting states them,
+   and saves the text it read as the posting's `posting_file`. Tracking parameters (`utm_*`, `gclid`, `trk`…) are
+   dropped from the link, so the same posting shared twice is recognized.
    Anything typed in the form wins. Pages behind a sign-in or a bot check can be added with their text pasted: it is
    saved to `documents/postings/<Company> - <Title>.txt` (the engine's drop folder) and linked from the posting as
    `posting_file`, so ranking, the fit analysis, assisted applying and `/apply` (which receives the text instead of
@@ -291,7 +298,7 @@ Jobs → **+ Add** → "Add by link" (or `/jobs?url=<link>`, handy as a bookmark
    switch to "by text" and keeps the link.
 2. `tools/scrape_state.py` dedups and stores it like a scraped posting (`fit: high`, the matching portal when there is
    one, so `/rank` can use its CLI). A posting already in the tracker as applied is refused; one already seen is opened.
-3. It is ranked right away (optional), with the pasted text when the page cannot be fetched.
+3. It is ranked right away (optional), with the text read or pasted, so the page is not fetched again.
 4. Then the flow you chose: open the posting, analyze the fit and tailor the CV (My profile → Vacancies, started
    automatically), prepare the application with `/apply`, or start assisted applying.
 

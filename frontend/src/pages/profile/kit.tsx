@@ -79,6 +79,79 @@ export function KeywordChips({ match, label = "in your CV" }: { match: KeywordMa
   );
 }
 
+const COVERAGE_GROUPS = [
+  { id: "added", title: "Added by tailoring", note: "Your profile supported them; the tailored CV now says them",
+    dot: "bg-emerald-500", chip: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" },
+  { id: "kept", title: "Already in your CV", note: "Your master CV had them; the tailored one keeps them",
+    dot: "bg-sky-500", chip: "bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300" },
+  { id: "lost", title: "Dropped while tailoring", note: "Your master CV had them, the tailored one does not: ask for them back below",
+    dot: "bg-amber-500", chip: "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300" },
+  { id: "missing", title: "Still missing", note: "Nothing in your profile backs them, so they were not invented. Add them to your profile only if they are true",
+    dot: "bg-slate-300 dark:bg-slate-600", chip: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" },
+] as const;
+
+/** How many of the posting's keywords the master CV and the tailored CV mention, and which ones changed. */
+export function KeywordCoverage({ before, after }: { before: KeywordMatch; after: KeywordMatch }) {
+  if (!after.total) return null;
+  const had = new Set(before.rows.filter((r) => r.count).map((r) => r.term));
+  const groups: Record<string, string[]> = { added: [], kept: [], lost: [], missing: [] };
+  for (const r of after.rows) groups[r.count ? (had.has(r.term) ? "kept" : "added") : had.has(r.term) ? "lost" : "missing"].push(r.term);
+  const total = after.total;
+  const gained = after.matched - before.matched;
+  const pct = (n: number) => `${(100 * n) / total}%`;
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-slate-200 p-3 dark:border-slate-800">
+      <div>
+        <h5 className="font-semibold">Keywords from the posting</h5>
+        <p className="muted text-xs">
+          The posting asks for {total} keywords. Recruiters and ATS filters look for them, so the more your CV mentions (truthfully), the better.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="rounded-xl bg-slate-100 px-3 py-2 dark:bg-slate-800/60">
+          <div className="muted text-xs">Your master CV</div>
+          <div className="tabular-nums"><b className="text-lg">{before.matched}</b><span className="muted">/{total}</span></div>
+        </div>
+        <svg viewBox="0 0 20 20" className="muted size-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+          <path d="M4 10h12m-4-4 4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <div className="rounded-xl bg-emerald-50 px-3 py-2 dark:bg-emerald-950/40">
+          <div className="muted text-xs">Tailored CV</div>
+          <div className="tabular-nums"><b className="text-lg">{after.matched}</b><span className="muted">/{total}</span></div>
+        </div>
+        <span className={`badge ${gained > 0 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300" : gained < 0 ? "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>
+          {gained > 0 ? `+${gained} keyword${gained === 1 ? "" : "s"}` : gained < 0 ? `${gained} keyword${gained === -1 ? "" : "s"}` : "No change"}
+        </span>
+      </div>
+
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800" role="img"
+        aria-label={`${groups.kept.length} kept, ${groups.added.length} added, ${groups.lost.length} dropped, ${groups.missing.length} missing of ${total}`}>
+        {(["kept", "added", "lost"] as const).map((id) => {
+          const g = COVERAGE_GROUPS.find((x) => x.id === id)!;
+          return groups[id].length ? <div key={id} className={`h-full ${g.dot}`} style={{ width: pct(groups[id].length) }} title={`${g.title}: ${groups[id].length}`} /> : null;
+        })}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {COVERAGE_GROUPS.filter((g) => groups[g.id].length).map((g) => (
+          <div key={g.id}>
+            <div className="flex items-center gap-1.5 text-xs font-medium">
+              <span className={`size-2 rounded-full ${g.dot}`} />
+              {g.title} <span className="muted">({groups[g.id].length})</span>
+            </div>
+            <p className="muted mb-1 text-xs">{g.note}</p>
+            <div className="flex flex-wrap gap-1">
+              {groups[g.id].map((term) => <span key={term} className={`badge ${g.chip}`}>{term}</span>)}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Warnings({ items, title = "Check before using: may not be in your sources" }: { items?: string[]; title?: string }) {
   if (!items?.length) return null;
   return (

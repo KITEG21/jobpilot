@@ -5,7 +5,7 @@ import { RunLog } from "../../components/RunLog";
 import { ErrorBox } from "../../components/ui";
 import { api, fileUrl, type Job } from "../../lib/api";
 import { Bubble, Chip } from "./CvStudio";
-import { BigScore, CopyButton, KeywordChips, Meter, TextBlock, Warnings, when } from "./kit";
+import { BigScore, CopyButton, KeywordChips, KeywordCoverage, Meter, TextBlock, Warnings, when } from "./kit";
 import type { JobAnalysisRecord, JobSummary, Requirement } from "./types";
 
 const BAND_STYLE: Record<string, string> = {
@@ -235,9 +235,7 @@ function AnalysisView({ slug, onDeleted }: { slug: string; onDeleted: () => void
         {runId && <RunLog runId={runId} compact onEnd={() => { setRunId(null); qc.invalidateQueries({ queryKey: ["optimizer", "job", slug] }); qc.invalidateQueries({ queryKey: ["optimizer", "jobs"] }); }} />}
         {t && (
           <div className="space-y-3">
-            {t.keywords_before.score != null && t.keywords_after.score != null && (
-              <Meter label="Posting keywords: before → after" score={t.keywords_before.score} after={t.keywords_after.score} />
-            )}
+            <KeywordCoverage before={t.keywords_before} after={t.keywords_after} />
             <Warnings items={t.warnings} />
             <TextBlock label="Tailored summary" text={t.plan.summary} copy />
             {!!t.plan.changes.length && (

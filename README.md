@@ -308,9 +308,32 @@ Jobs → **+ Add** → "Add by link" (or `/jobs?url=<link>`, handy as a bookmark
    It passes only the flags the portal's `SKILL.md` documents.
 2. It drops postings older than the window, even when a portal has no recency flag.
 3. It deduplicates with `tools/scrape_state.py candidates`, against `seen_jobs.json` and the tracker.
-4. It applies the profile's exclusions and a title-level fit (high/medium/low), then stores the
-   postings with `tools/scrape_state.py store`.
-5. With autorank on, it triages the new postings with the `rank_triage` AI.
+4. It applies the profile's exclusions, its location and "remote only", and the fit, then stores the postings with
+   `tools/scrape_state.py store`. Postings filtered out are stored as `skipped` with their `skip_reason`, so the next
+   run does not offer them again.
+5. With autorank on, it triages the new postings with the `rank_triage` AI, and discards those scoring below the
+   profile's minimum score (0 keeps them all).
+
+**Fit filter.** A job board answers a ".NET" query with anything that mentions it. The profile's queries and title
+keywords say which stacks (".NET", with C#, ASP.NET… as the same stack) and roles (backend, software developer…) it
+targets, and each posting's title is read the same way:
+- **good fit**: the title names the profile's stack, or one of its specific title keywords;
+- **moderate fit**: the title names a targeted role but no stack ("Software Engineer II"); when the portal returns the
+  description or skills, they settle it (they name the profile's stack: good; only other stacks: discarded);
+- **discarded**: the title names only another stack ("Backend Developer (Ruby on Rails)"), a different kind of job
+  ("Data Engineer", "QA Engineer (.NET)", "Engineering Manager"), or nothing the profile asks for.
+Seniority words ("Senior", "Pleno") never count towards a good fit. Moderate fits show a badge in Jobs.
+**Re-check results** applies the fit, the location and the minimum score to the open postings a profile found
+earlier (never to those already in the tracker).
+
+**Location filter.** The profile's location is a list of countries, regions (LATAM, Europe, North America,
+Worldwide…) or cities, read as a hierarchy (city → state → country → region). A posting is kept when its place is
+inside one of them ("São Paulo, Brazil" for "LATAM"), or when it is remote or hires across a region that contains the
+profile's area ("LATAM remote" or "Worldwide" for "Argentina"). "London (remote)" is discarded for "LATAM": the place
+is named and it is elsewhere. Portals' structured data (getonbrd's eligible countries, freehire's regions) settles what
+the text does not. A location that names no known place ("Remote", an unknown town) is kept: only a confident mismatch
+drops a posting. "Remote only" also discards postings marked hybrid or on-site. The profile form shows what the filter
+understands of the location.
 
 ### How AI triage works (`/rank` Step 2, without an agent)
 

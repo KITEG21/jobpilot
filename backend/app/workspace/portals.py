@@ -164,7 +164,9 @@ def normalize(raw: dict, portal_id: str) -> dict:
         "posted_date": raw.get("date") or raw.get("posted_date"),
         "deadline": raw.get("deadline"),
         "portal": portal_id,
-        "extra": {k: v for k, v in raw.items() if k in ("remoteModality", "seniority", "modality", "countries") and v}
+        "extra": {k: v for k, v in raw.items() if k in ("remoteModality", "seniority", "modality", "countries", "regions", "work_mode", "skills") and v}
+        # The relevance check reads it when the portal returns it; it is never stored
+        | ({"description": str(raw["description"])[:4000]} if raw.get("description") else {})
         | ({"salary": salary} if salary else {}),
     }
 

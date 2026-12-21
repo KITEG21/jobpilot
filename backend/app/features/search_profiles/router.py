@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core import scheduler
 from app.core.database import get_db
 from app.core.errors import AppError, NotFound
+from app.features.runs import manager
 from app.features.search_profiles import service
 from app.features.search_profiles.models import ProfileJob, SearchProfile
 from app.features.search_profiles.schemas import SearchProfileIn, SearchProfileOut
@@ -51,6 +52,15 @@ def create_profile(body: SearchProfileIn, db: Session = Depends(get_db)):
     return _out(db, profile)
 
 
+@router.get("/location-preview")
+def location_preview(q: str = ""):
+    """What the location filter understands of a profile's location text."""
+    from app.features.search_profiles import location
+
+    areas = location.profile_areas(q)
+    return {"areas": sorted(location.label(a) for a in areas), "recognised": bool(areas) or not q.strip()}
+
+
 @router.get("/{profile_id}", response_model=SearchProfileOut)
 def get_profile(profile_id: int, db: Session = Depends(get_db)):
     return _out(db, _get(db, profile_id))
@@ -82,6 +92,14 @@ def delete_profile(profile_id: int, db: Session = Depends(get_db)):
 @router.post("/{profile_id}/run")
 def run_profile(profile_id: int, db: Session = Depends(get_db)):
     return {"id": service.start_run(_get(db, profile_id))}
+
+
+@router.post("/{profile_id}/recheck")
+def recheck(profile_id: int, db: Session = Depends(get_db)):
+    """Apply the profile's current filters to the open postings it found earlier."""
+    profile = _get(db, profile_id)
+    return {"id": manager.start_task("search", f"Re-check results: {profile.name}",
+                                     lambda lr: service.recheck(profile.id, lr), search_profile_id=profile.id)}
 
 
 @router.get("/{profile_id}/preview-args")

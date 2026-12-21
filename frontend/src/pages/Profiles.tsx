@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { RunLog } from "../components/RunLog";
 import { Empty, ErrorBox, ListInput, Modal, PageHeader } from "../components/ui";
@@ -36,6 +36,10 @@ export default function ProfilesPage() {
     mutationFn: (id: number) => api.post<{ id: number }>(`/search-profiles/${id}/run`),
     onSuccess: (r, id) => setRuns((prev) => ({ ...prev, [id]: r.id })),
   });
+  const recheck = useMutation({
+    mutationFn: (id: number) => api.post<{ id: number }>(`/search-profiles/${id}/recheck`),
+    onSuccess: (r, id) => setRuns((prev) => ({ ...prev, [id]: r.id })),
+  });
   const remove = useMutation({
     mutationFn: (id: number) => api.del(`/search-profiles/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["profiles"] }),
@@ -48,7 +52,7 @@ export default function ProfilesPage() {
         subtitle="Saved searches per goal. They run with the workspace's portal CLIs and can be scheduled. They are mirrored in search-queries.md."
         actions={<button className="btn-primary" onClick={() => setEditing({ draft: { ...EMPTY } })}>New profile</button>}
       />
-      <ErrorBox error={profiles.error || run.error || remove.error} />
+      <ErrorBox error={profiles.error || run.error || remove.error || recheck.error} />
       {profiles.isSuccess && !profiles.data.length && <Empty>Create your first profile, for example "Backend .NET".</Empty>}
       <div className="grid gap-4 lg:grid-cols-2">
         {profiles.data?.map((p) => (
@@ -78,6 +82,14 @@ export default function ProfilesPage() {
             <div className="flex flex-wrap gap-2">
               <button className="btn-primary" disabled={run.isPending} onClick={() => run.mutate(p.id)}>Run now</button>
               <button className="btn-ghost" onClick={() => setEditing({ id: p.id, draft: { ...p } })}>Edit</button>
+              <button
+                className="btn-ghost"
+                disabled={recheck.isPending}
+                title="Apply the current filters (fit, location, minimum score) to the open postings this profile found earlier"
+                onClick={() => confirm(`Discard the open postings of "${p.name}" that are not a fit (another stack or role), outside its location or below its minimum score? Unclear cases are kept, and postings already in your tracker are never touched.`) && recheck.mutate(p.id)}
+              >
+                Re-check results
+              </button>
               <button className="btn-danger" onClick={() => confirm(`Delete "${p.name}"? The jobs are not deleted.`) && remove.mutate(p.id)}>
                 Delete
               </button>
@@ -131,7 +143,9 @@ function ProfileForm({ initial, id, onClose }: { initial: Draft; id?: number; on
           <ListInput value={d.queries} onChange={(v) => set("queries", v)} placeholder={".NET\nC# backend\n.NET developer"} />
         </div>
         <div>
-          <label className="label">Title keywords = high fit</label>
+          <label className="label" title="Your stack (e.g. .NET, which also covers C# and ASP.NET) and specific words. Seniority words never count.">
+            Title keywords = good fit (stack or specific words)
+          </label>
           <ListInput value={d.title_keywords} onChange={(v) => set("title_keywords", v)} placeholder={".NET\nC#"} />
         </div>
         <div>
@@ -139,8 +153,9 @@ function ProfileForm({ initial, id, onClose }: { initial: Draft; id?: number; on
           <ListInput value={d.exclude_keywords} onChange={(v) => set("exclude_keywords", v)} placeholder={"Tech Lead\nManager\nStaff"} />
         </div>
         <div>
-          <label className="label">Location (for portals that use it, e.g. LinkedIn)</label>
-          <input className="input" value={d.location ?? ""} placeholder="Brazil / Remote" onChange={(e) => set("location", e.target.value || null)} />
+          <label className="label">Location: countries, regions or cities, comma-separated</label>
+          <input className="input" value={d.location ?? ""} placeholder="Brazil, LATAM" onChange={(e) => set("location", e.target.value || null)} />
+          <LocationPreview text={d.location ?? ""} />
           <label className="mt-2 flex items-center gap-2 text-sm">
             <input type="checkbox" checked={d.remote_only} onChange={(e) => set("remote_only", e.target.checked)} /> Remote only
           </label>
@@ -168,7 +183,10 @@ function ProfileForm({ initial, id, onClose }: { initial: Draft; id?: number; on
             <input type="checkbox" checked={d.auto_rank} onChange={(e) => set("auto_rank", e.target.checked)} /> Rank new jobs with AI
           </label>
           {d.auto_rank && (
-            <NumberField label="Maximum per run" value={d.auto_rank_limit} onChange={(v) => set("auto_rank_limit", v)} min={1} max={50} />
+            <>
+              <NumberField label="Maximum per run" value={d.auto_rank_limit} onChange={(v) => set("auto_rank_limit", v)} min={1} max={50} />
+              <NumberField label="Discard when the AI scores below (0 = keep all)" value={d.min_score} onChange={(v) => set("min_score", v)} min={0} max={100} />
+            </>
           )}
         </div>
         <div>
@@ -187,6 +205,35 @@ function ProfileForm({ initial, id, onClose }: { initial: Draft; id?: number; on
         </div>
       </form>
     </Modal>
+  );
+}
+
+/** What the location filter understands: postings outside these areas are discarded; remote ones across a region
+ *  that contains them (LATAM, Worldwide…) are kept. */
+function LocationPreview({ text }: { text: string }) {
+  const [q, setQ] = useState(text);
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(text), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const preview = useQuery({
+    queryKey: ["location-preview", q],
+    queryFn: () => api.get<{ areas: string[]; recognised: boolean }>(`/search-profiles/location-preview?q=${encodeURIComponent(q)}`),
+    enabled: !!q.trim(),
+  });
+  if (!q.trim()) return <p className="muted mt-1 text-xs">Empty: postings from anywhere are kept.</p>;
+  if (!preview.data) return null;
+  if (!preview.data.recognised) {
+    return <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">No known country, region or city here: results will not be filtered by place.</p>;
+  }
+  return (
+    <div className="mt-1.5 space-y-1">
+      <div className="flex flex-wrap items-center gap-1">
+        <span className="muted text-xs">Keeps postings in</span>
+        {preview.data.areas.map((a) => <span key={a} className="badge bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">{a}</span>)}
+      </div>
+      <p className="muted text-xs">Plus remote ones open to a wider region that includes them (e.g. LATAM, Worldwide). Others are discarded.</p>
+    </div>
   );
 }
 

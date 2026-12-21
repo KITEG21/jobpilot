@@ -293,6 +293,12 @@ export default function JobsPage() {
                       <Gate label="Location" value={j.location_verdict} />
                       <Gate label="Language" value={j.language_gate} />
                       {j.guard && j.guard !== "clean" && <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">⚠ guard</span>}
+                      {j.fit === "medium" && (
+                        <span className="badge bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                          title="The title names a role this profile targets but no stack: check the description">
+                          Moderate fit
+                        </span>
+                      )}
                       {j.application && APPLICATION_BADGE[j.application] && (
                         <span className={`badge ${APPLICATION_BADGE[j.application].style}`} title="Its status in the tracker">
                           {APPLICATION_BADGE[j.application].label}

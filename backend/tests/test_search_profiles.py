@@ -10,9 +10,10 @@ def _profile(**kw) -> SearchProfile:
 
 def test_fit_levels():
     p = _profile()
-    assert service._fit({"title": "Senior .NET Developer"}, p) == "high"
-    assert service._fit({"title": "C# Engineer"}, p) == "medium"
-    assert service._fit({"title": "QA Analyst"}, p) == "low"
+    assert service._fit({"title": "Senior .NET Developer"}, p).level == "high"
+    # C# is the .NET stack
+    assert service._fit({"title": "C# Engineer"}, p).level == "high"
+    assert service._fit({"title": "QA Analyst"}, p).level == "low"
     # Whole words only: ".NET" must not match ".NETWORK"-like tokens mid-word
     assert not service._matches("Network Engineer", ["net"])
 

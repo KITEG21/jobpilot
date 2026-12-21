@@ -13,10 +13,11 @@ from app.core.errors import AppError, NotFound
 from app.features.ranking import service as ranking
 from app.features.runs import manager
 from app.features.runs.manager import LiveRun
+from app.features.search_profiles import location, relevance
 from app.features.search_profiles.models import ProfileJob, SearchProfile
 from app.features.sources import engine as source_engine
 from app.features.sources.models import CustomSource
-from app.workspace import files, portals, seen_jobs, tools
+from app.workspace import files, portals, seen_jobs, tools, tracker
 
 MAX_WORKERS = 4
 # What scrape_state.py sees of a hit; display-only extras stay out of seen_jobs.json
@@ -28,14 +29,16 @@ def _matches(text: str, keywords: list[str]) -> bool:
     return any(re.search(rf"(?<!\w){re.escape(k.casefold())}(?!\w)", text) for k in keywords)
 
 
-def _fit(job: dict, profile: SearchProfile) -> str:
-    """Quick title-level fit, the same three levels /scrape stores (high/medium/low)."""
-    title = job["title"]
-    if profile.title_keywords and _matches(title, profile.title_keywords):
-        return "high"
-    if _matches(title, profile.queries):
-        return "medium"
-    return "low"
+def _text(job: dict) -> str:
+    """What the portal returned besides the title (description, skills), for the relevance check."""
+    extra = job.get("extra") or {}
+    skills = extra.get("skills") or job.get("skills") or []
+    return " ".join([str(job.get("description") or extra.get("description") or "")[:4000], " ".join(map(str, skills))]).strip()
+
+
+def _fit(job: dict, profile: SearchProfile) -> relevance.Fit:
+    """good (high) / moderate (medium) / off (low): the three levels /scrape stores, from the title's stack and role."""
+    return relevance.classify(job["title"], relevance.target(profile), _text(job))
 
 
 def portals_for(profile: SearchProfile) -> list[portals.Portal]:
@@ -121,21 +124,33 @@ def run_profile(profile_id: int, lr: LiveRun) -> dict:
             except ValueError:
                 return True
         valid = [j for j in hits if j["title"] and j["company"] and j["url"].startswith("http") and recent(j)]
+        # Where each hit can be done, with the portal's structured extras (countries, work mode) while they exist
+        areas = location.profile_areas(profile.location)
+        if profile.location and not areas:
+            lr.emit("info", f"Location '{profile.location}' names no known country or region: not filtering by place")
+        fits = {j["url"]: _fit(j, profile) for j in valid}
+        place = {j["url"]: location.check(j.get("location"), areas, {**(j.get("extra") or {}), "remote": j.get("remote")},
+                                          profile.remote_only, profile.location or "")
+                 for j in valid}
 
         selection = tools.scrape_candidates([{k: v for k, v in j.items() if k in SCRAPE_FIELDS} for j in valid]) if valid else {"selected": []}
         selected = selection.get("selected", [])
         today = date.today().isoformat()
-        to_store, skipped = [], 0
+        to_store, skipped, misplaced, unrelated = [], 0, [], []
         for job in selected:
             excluded = profile.exclude_keywords and _matches(job["title"], profile.exclude_keywords)
+            verdict = place.get(job["url"]) or location.Verdict(None)
+            outside = not excluded and verdict.fits is False
+            fit = fits.get(job["url"]) or _fit(job, profile)
+            off = not excluded and not outside and fit.off
             entry = {
                 "title": job["title"], "company": job["company"], "url": job["url"],
                 "location": job.get("location"),
                 "first_seen": today,
                 "posted_date": job.get("posted_date"),
                 "deadline": job.get("deadline"),
-                "fit": "low" if excluded else _fit(job, profile),
-                "status": "skipped" if excluded else "new",
+                "fit": "low" if excluded or outside else fit.level,
+                "status": "skipped" if excluded or outside or off else "new",
                 "portal": job["portal"],
                 # Live structured output (portal CLI or a no-code feed), never a stale search
                 # index: "cli" in the job-scraper SKILL.md's sense of the field
@@ -144,7 +159,17 @@ def run_profile(profile_id: int, lr: LiveRun) -> dict:
             if excluded:
                 entry["skip_reason"] = f"excluded by JobPilot profile '{profile.name}'"
                 skipped += 1
+            elif outside:
+                entry["skip_reason"] = f"location: {verdict.reason} (JobPilot profile '{profile.name}')"
+                misplaced.append(f"{job['title']} · {job.get('location')}")
+            elif off:
+                entry["skip_reason"] = f"not a fit: {fit.reason} (JobPilot profile '{profile.name}')"
+                unrelated.append(f"{job['title']} ({fit.reason})")
             to_store.append(entry)
+        if unrelated:
+            lr.emit("info", f"{len(unrelated)} not a fit for the profile, e.g. " + "; ".join(unrelated[:3]))
+        if misplaced:
+            lr.emit("info", f"{len(misplaced)} outside the profile's location, e.g. " + "; ".join(misplaced[:3]))
 
         added = tools.scrape_store(to_store).get("added", []) if to_store else []
         stored = seen_jobs.all_jobs()
@@ -156,17 +181,74 @@ def run_profile(profile_id: int, lr: LiveRun) -> dict:
         db.commit()
 
         summary = {
-            "hits": len(hits), "new": len(new_keys), "skipped": skipped,
+            "hits": len(hits), "new": len(new_keys), "skipped": skipped, "outside_location": len(misplaced),
+            "not_a_fit": len(unrelated),
+            "good": sum(1 for k in new_keys if stored[k].get("fit") == "high"),
+            "moderate": sum(1 for k in new_keys if stored[k].get("fit") == "medium"),
             "already_seen": selection.get("already_seen", 0), "already_applied": selection.get("already_applied", 0),
             "errors": errors,
         }
-        lr.emit("result", f"{len(new_keys)} new jobs ({skipped} excluded, "
+        lr.emit("result", f"{len(new_keys)} new jobs: {summary['good']} good and {summary['moderate']} moderate fits "
+                          f"({skipped} excluded, {len(unrelated)} not a fit, {len(misplaced)} outside the location, "
                           f"{summary['already_seen']} already seen, {summary['already_applied']} already applied)")
 
         if profile.auto_rank and new_keys and not lr.cancel.is_set():
             lr.emit("info", f"Autorank de hasta {profile.auto_rank_limit} ofertas…")
             summary["rank"] = ranking.triage(db, new_keys, profile.auto_rank_limit, lr)
+            summary["below_min_score"] = _drop_below_min_score(profile, new_keys, lr)
         return summary
+
+
+def _drop_below_min_score(profile: SearchProfile, keys, lr: LiveRun) -> int:
+    """With a minimum score, the postings the AI ranked below it are discarded: only good and moderate fits stay."""
+    if not profile.min_score:
+        return 0
+    jobs, dropped = seen_jobs.all_jobs(), 0
+    for key in keys:
+        score = jobs.get(key, {}).get("rank_score")
+        if jobs.get(key, {}).get("status") in ("new", "ranked") and isinstance(score, (int, float)) and score < profile.min_score:
+            seen_jobs.set_status(key, "skipped", f"AI score {score} below the profile's minimum {profile.min_score} "
+                                                 f"(JobPilot profile '{profile.name}')")
+            dropped += 1
+    if dropped:
+        lr.emit("info", f"{dropped} discarded for scoring below {profile.min_score}")
+    return dropped
+
+
+def recheck(profile_id: int, lr: LiveRun) -> dict:
+    """Apply the profile's current filters (fit, location, minimum AI score) to the open postings it found earlier (new or
+    ranked, not in the tracker): the ones stored before a filter existed or before the profile changed."""
+    with SessionLocal() as db:
+        profile = db.get(SearchProfile, profile_id)
+        if not profile:
+            raise NotFound("Search profile not found")
+        db.expunge(profile)
+        keys = profile_job_keys(db, profile.id)
+    areas = location.profile_areas(profile.location)
+    lr.emit("info", f"Checking the open postings of '{profile.name}': fit, location and minimum score…")
+    applied = tracker.application_lookup()
+    counts = {"not_a_fit": 0, "outside_location": 0, "below_min_score": 0, "kept": 0}
+    for key, job in seen_jobs.all_jobs().items():
+        if key not in keys or job.get("status") not in ("new", "ranked") or applied(job):
+            continue
+        fit = _fit(job, profile)
+        place = location.check(job.get("location"), areas, None, profile.remote_only, profile.location or "")
+        score = job.get("rank_score")
+        if fit.off:
+            kind, reason = "not_a_fit", f"not a fit: {fit.reason}"
+        elif place.fits is False:
+            kind, reason = "outside_location", f"location: {place.reason}"
+        elif profile.min_score and isinstance(score, (int, float)) and score < profile.min_score:
+            kind, reason = "below_min_score", f"AI score {score} below the profile's minimum {profile.min_score}"
+        else:
+            counts["kept"] += 1
+            continue
+        seen_jobs.set_status(key, "skipped", f"{reason} (JobPilot profile '{profile.name}')")
+        counts[kind] += 1
+        lr.emit("text", f"Discarded {job.get('title')} · {job.get('company')}: {reason}")
+    lr.emit("result", f"{counts['kept']} kept · discarded: {counts['not_a_fit']} not a fit, {counts['outside_location']} "
+                      f"outside the location, {counts['below_min_score']} below the minimum score")
+    return counts
 
 
 def start_run(profile: SearchProfile) -> int:
